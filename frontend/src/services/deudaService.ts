@@ -37,6 +37,10 @@ export interface Tarjeta {
   payableNow?: number;
   /** Lo pagado que no alcanzo a cubrir una compra completa. */
   credit?: number;
+  /** Cupo que da el banco (solo en las mias; nulo = no se lleva). */
+  creditLimit?: number | null;
+  /** Cupo menos lo que se debe. Negativo si se paso del cupo. Solo en las mias. */
+  available?: number | null;
   lastPaymentAmount?: number | null;
   lastPaymentDate?: string | null;
   userId: number;
@@ -99,7 +103,8 @@ export const deudaService = {
     return r.data;
   },
 
-  guardarTarjeta: async (t: { id?: number; name: string; color?: string | null; paymentDay?: number | null; cutoffDay?: number | null }) => {
+  guardarTarjeta: async (t: { id?: number; name: string; color?: string | null; paymentDay?: number | null; cutoffDay?: number | null;
+    creditLimit?: number | null }) => {
     const r = await api.post<ResultDTO<Tarjeta>>(`${CARDS}/save`, t);
     return r.data;
   },

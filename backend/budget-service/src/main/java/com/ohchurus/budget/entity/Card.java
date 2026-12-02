@@ -50,6 +50,13 @@ public class Card {
     private Integer cutoffDay;
 
     /**
+     * Cupo que da el banco. Es un dato del usuario, no un total: lo disponible
+     * (cupo - lo que se debe) se calcula cada vez. Nulo = no se lleva.
+     */
+    @Column(precision = 15, scale = 2)
+    private BigDecimal creditLimit;
+
+    /**
      * Abono: lo pagado que no alcanzo a cubrir completa la siguiente compra.
      * Se descuenta de lo que se debe y se usa en el proximo pago.
      */

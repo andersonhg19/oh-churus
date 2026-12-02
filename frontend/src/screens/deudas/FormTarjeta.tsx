@@ -15,19 +15,29 @@ export interface DatosTarjeta {
   paymentDay: number | null;
   /** Dia de corte: lo comprado hasta ese dia entra en el extracto que se paga. */
   cutoffDay?: number | null;
+  /** Cupo que da el banco. Nulo = no se lleva. */
+  creditLimit?: number | null;
   color: string;
 }
 
 const diaValido = (d: string) => !d || (/^\d{1,2}$/.test(d) && Number(d) >= 1 && Number(d) <= 31);
 
 /** Revisa lo escrito y devuelve los errores por campo (vacio si todo esta bien). */
-export const validarTarjeta = (nombre: string, dia: string, corte = ''): { nombre?: string; dia?: string; corte?: string } => {
-  const errores: { nombre?: string; dia?: string; corte?: string } = {};
+/** El cupo se escribe como se lee ("5.000.000"): se quedan solo los digitos. */
+export const leerCupo = (cupo: string): number | null => {
+  const digitos = cupo.replace(/\D/g, '');
+  return digitos ? Number(digitos) : null;
+};
+
+export const validarTarjeta = (nombre: string, dia: string, corte = '', cupo = ''):
+  { nombre?: string; dia?: string; corte?: string; cupo?: string } => {
+  const errores: { nombre?: string; dia?: string; corte?: string; cupo?: string } = {};
   const n = nombre.trim();
   if (!n) errores.nombre = 'Ponle un nombre a la tarjeta';
   else if (n.length > 60) errores.nombre = 'Máximo 60 caracteres';
   if (!diaValido(dia.trim())) errores.dia = 'Un día entre 1 y 31';
   if (!diaValido(corte.trim())) errores.corte = 'Un día entre 1 y 31';
+  if (cupo.trim() && !leerCupo(cupo)) errores.cupo = 'Escribe el cupo, o déjalo vacío';
   return errores;
 };
 
@@ -45,28 +55,31 @@ const FormTarjeta: React.FC<Props> = ({ visible, ocupado, inicial, onCerrar, onG
   const [nombre, setNombre] = useState('');
   const [dia, setDia] = useState('');
   const [corte, setCorte] = useState('');
+  const [cupo, setCupo] = useState('');
   const [color, setColor] = useState(COLORES_TARJETA[0]);
-  const [errores, setErrores] = useState<{ nombre?: string; dia?: string; corte?: string }>({});
+  const [errores, setErrores] = useState<{ nombre?: string; dia?: string; corte?: string; cupo?: string }>({});
 
   useEffect(() => {
     if (visible) {
       setNombre(inicial?.name || '');
       setDia(inicial?.paymentDay ? String(inicial.paymentDay) : '');
       setCorte(inicial?.cutoffDay ? String(inicial.cutoffDay) : '');
+      setCupo(inicial?.creditLimit ? String(inicial.creditLimit) : '');
       setColor(inicial?.color || COLORES_TARJETA[0]);
       setErrores({});
     }
   }, [visible, inicial]);
 
   const guardar = () => {
-    const e = validarTarjeta(nombre, dia, corte);
+    const e = validarTarjeta(nombre, dia, corte, cupo);
     setErrores(e);
-    if (e.nombre || e.dia || e.corte) return;
+    if (e.nombre || e.dia || e.corte || e.cupo) return;
     onGuardar({
       ...(inicial?.id && { id: inicial.id }),
       name: nombre.trim(),
       paymentDay: dia.trim() ? Number(dia.trim()) : null,
       cutoffDay: corte.trim() ? Number(corte.trim()) : null,
+      creditLimit: leerCupo(cupo),
       color,
     });
   };
@@ -85,6 +98,11 @@ const FormTarjeta: React.FC<Props> = ({ visible, ocupado, inicial, onCerrar, onG
       </View>
       <AppText variant="caption" color={colors.textSecondary}>
         Con el día de corte sabes qué compras entran en el extracto que toca pagar y cuáles van para el siguiente.
+      </AppText>
+      <Input label="Cupo (opcional)" value={cupo} onChangeText={setCupo} placeholder="Ej: 5.000.000"
+        keyboardType="number-pad" error={errores.cupo} />
+      <AppText variant="caption" color={colors.textSecondary}>
+        Con el cupo ves cuánto te queda disponible. Lo ves solo tú.
       </AppText>
       <AppText variant="label">Color</AppText>
       <View style={styles.colores}>

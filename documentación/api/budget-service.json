@@ -73,6 +73,11 @@
             "pattern" : "^#[0-9A-Fa-f]{6}$",
             "type" : "string"
           },
+          "creditLimit" : {
+            "exclusiveMinimum" : false,
+            "minimum" : 1,
+            "type" : "number"
+          },
           "cutoffDay" : {
             "format" : "int32",
             "maximum" : 31,

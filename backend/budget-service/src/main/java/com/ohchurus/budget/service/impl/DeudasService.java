@@ -58,7 +58,8 @@ public class DeudasService {
 
     // ===== TARJETAS =========================================================
 
-    public ResultDTO guardarTarjeta(Long yo, Long id, String nombre, String color, Integer diaDePago, Integer diaDeCorte) {
+    public ResultDTO guardarTarjeta(Long yo, Long id, String nombre, String color, Integer diaDePago, Integer diaDeCorte,
+                                 BigDecimal cupo) {
         Card t;
         if (id != null) {
             Optional<Card> existente = tarjetas.findByIdAndActiveTrue(id).filter(c -> yo.equals(c.getUserId()));
@@ -72,6 +73,7 @@ public class DeudasService {
         t.setColor(color);
         t.setPaymentDay(diaDePago);
         t.setCutoffDay(diaDeCorte);
+        t.setCreditLimit(cupo);
         Card guardada = tarjetas.save(t);
         log.info("Card saved: id={} user={}", guardada.getId(), yo);
         return new ResultDTO(resumen(guardada, yo, LocalDate.now()));
@@ -344,6 +346,13 @@ public class DeudasService {
         /* Lo que se puede pagar hoy: todo lo comprado hasta hoy, menos el abono. */
         r.put("payableNow", yaToca.add(esteCiclo));
         r.put("credit", abono);
+        /* Cupo y disponible solo para el dueno: de la tarjeta de la pareja solo se
+           ven las compras de categorias que yo veo, asi que su "disponible" saldria
+           mal, y ademas dejaria adivinar lo que gasto en lo privado. */
+        BigDecimal cupo = mia ? c.getCreditLimit() : null;
+        r.put("creditLimit", cupo);
+        /* Puede salir negativo si se paso del cupo: se muestra tal cual. */
+        r.put("available", cupo != null ? cupo.subtract(debe) : null);
         Optional<CardPayment> ultimo = mia ? pagos.findFirstByCardIdOrderByPaymentDateDescIdDesc(c.getId()) : Optional.empty();
         r.put("lastPaymentAmount", ultimo.map(CardPayment::getAmount).orElse(null));
         r.put("lastPaymentDate", ultimo.map(p -> p.getPaymentDate().toString()).orElse(null));

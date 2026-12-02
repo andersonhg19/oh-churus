@@ -30,7 +30,8 @@ pantallas comparten el periodo elegido en la barra de arriba.
 | **Presupuesto** | Cuánto se planea gastar por categoría en el periodo | `BudgetAllocation` |
 | **Ahorro** | Una categoría donde se mete plata (programado de clase `SAVING`). Tiene **saldo** = lo metido − lo pagado con él | no es un tipo de categoría: se deduce de sus programados |
 | **Pagado con ahorros** | Un gasto que se pagó sacando plata de un ahorro (p. ej. una cuota del carro) | `fundedFromCategoryId` |
-| **Tarjeta** | Una tarjeta de crédito con su día de corte. Las compras se anotan con "Pagado con: tarjeta" y pueden ser a cuotas | `Card`, `card_id` |
+| **Tarjeta** | Una tarjeta de crédito con su día de corte y, si se quiere, su cupo. Las compras se anotan con "Pagado con: tarjeta" y pueden ser a cuotas | `Card`, `card_id` |
+| **Cupo / Disponible** | El cupo lo pone el usuario (lo dice el banco). Disponible = cupo − lo que se debe; se calcula, no se guarda. Solo lo ve el dueño de la tarjeta | `creditLimit`, `available` |
 | **Pagar tarjeta** | Abonar a la tarjeta, con el monto (mayor que 0 y hasta lo que se debe a esa fecha) y la fecha que se quiera. **No es un gasto** | `CardPayment` |
 | **Deuda** | Algo que se paga en cuotas (un préstamo). Se ve cuántas cuotas van y cuántas faltan; no lleva intereses | programado con fin |
 | **Libre para gastar** | Lo que de verdad queda del periodo después de lo gastado, lo que falta pagar, lo que se va a ahorrar y la plata separada que falta | `freeToSpend` |
@@ -99,7 +100,8 @@ Saldo de cada ahorro, con acciones para meter plata o pagar algo con él.
 
 ### Deudas
 
-- **Tarjetas:** lo que se debe hoy, el abono a favor, el último pago,
+- **Tarjetas:** lo que se debe hoy, el cupo con lo disponible (barra que se pone
+  amarilla al 70 % y roja al 90 % o al pasarse), el abono a favor, el último pago,
   "Anotar compra" y "Pagar tarjeta".
 - **Deudas en cuotas:** cuántas cuotas van, cuántas faltan y cuánto falta, con
   opción de adelantar una cuota.

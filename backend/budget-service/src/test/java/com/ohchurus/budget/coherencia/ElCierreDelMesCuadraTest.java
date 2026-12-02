@@ -783,6 +783,45 @@ class ElCierreDelMesCuadraTest {
     }
 
     @Test
+    @DisplayName("ola 7.7 · el cupo: disponible = cupo - lo que se debe, solo lo ve el dueno, y se puede pasar")
+    void elCupoDeLaTarjeta() throws Exception {
+        JsonNode t = pedir(ANDY, "/v1/cards/save", "{\"name\":\"Nu\",\"creditLimit\":1000000}").path("object");
+        Long nu = t.path("id").asLong();
+        assertThat(num(t.path("creditLimit"))).isEqualByComparingTo("1000000");
+        assertThat(num(t.path("available"))).as("sin compras, todo el cupo").isEqualByComparingTo("1000000");
+
+        String compra = "{\"categoryId\":" + delivery + ",\"amount\":%s,\"date\":\"2026-09-10\",\"cardId\":" + nu + "%s}";
+        pedir(ANDY, "/v1/movements/save", String.format(compra, "300000", ""));
+        // A cuotas, el cupo se ocupa por todo lo que falta, no solo la cuota del mes.
+        pedir(ANDY, "/v1/movements/save", String.format(compra, "200000", ",\"installments\":2"));
+        t = pedir(ANDY, "/v1/cards/mine", "{}").path("object").get(0);
+        assertThat(num(t.path("owed"))).isEqualByComparingTo("500000");
+        assertThat(num(t.path("available"))).isEqualByComparingTo("500000");
+
+        // Pagar libera cupo.
+        pedir(ANDY, "/v1/cards/pay/" + nu, "{\"upTo\":\"2026-09-30\",\"amount\":300000}");
+        t = pedir(ANDY, "/v1/cards/mine", "{}").path("object").get(0);
+        assertThat(num(t.path("available"))).as("1.000.000 - 200.000 de las cuotas").isEqualByComparingTo("800000");
+
+        // Pasarse del cupo no se impide (el banco manda): el disponible sale negativo.
+        pedir(ANDY, "/v1/movements/save", String.format(compra, "900000", ""));
+        t = pedir(ANDY, "/v1/cards/mine", "{}").path("object").get(0);
+        assertThat(num(t.path("available"))).isEqualByComparingTo("-100000");
+
+        // La pareja ve la tarjeta en las deudas del hogar, pero no su cupo ni su disponible.
+        JsonNode deSamy = pedir(SAMY, "/v1/debts/all", "{}").path("object").path("cards").get(0);
+        assertThat(deSamy.path("creditLimit").isNull()).isTrue();
+        assertThat(deSamy.path("available").isNull()).isTrue();
+
+        // El cupo debe ser mayor que cero; editar sin cupo lo quita.
+        assertThat(pedir(ANDY, "/v1/cards/save", "{\"id\":" + nu + ",\"name\":\"Nu\",\"creditLimit\":0}")
+                .path("correct").asBoolean()).isFalse();
+        t = pedir(ANDY, "/v1/cards/save", "{\"id\":" + nu + ",\"name\":\"Nu\"}").path("object");
+        assertThat(t.path("creditLimit").isNull()).isTrue();
+        assertThat(t.path("available").isNull()).isTrue();
+    }
+
+    @Test
     @DisplayName("QA 7.1 · una deuda ya pagada no sigue en Deudas, y adelantar acerca el fin")
     void deudaPagadaYFinReal() throws Exception {
         JsonNode r = pedir(SAMY, "/v1/scheduled/save", "{\"name\":\"Celular\",\"categoryId\":" + casa

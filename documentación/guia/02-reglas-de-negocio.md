@@ -489,6 +489,22 @@ Notas:
 
 `borrarTarjeta`: solo si no tiene compras sin pagar. La tarjeta nueva toma el primer hogar del dueño como `householdId`.
 
+### 8.3b Cupo y disponible (ola 7.7)
+
+- `Card.creditLimit` (`MIG/comun/V20`): lo pone el usuario en Agregar/Editar
+  tarjeta. Nulo = no se lleva. Debe ser > 0 (`CardSaveDTO`, `@DecimalMin(1)`).
+  Editar sin cupo **lo quita** (el front siempre manda el que tenía).
+- `resumen` devuelve `creditLimit` y `available = creditLimit − owed`. **No se
+  guarda.** Las cuotas futuras de una compra a cuotas ocupan cupo (están en `owed`).
+- Pasarse del cupo **no se impide** (el banco manda): `available` sale negativo
+  y Deudas dice "Te pasaste del cupo por X".
+- **Solo el dueño** ve cupo y disponible (`mia`). De la tarjeta de la pareja
+  solo se ven las compras de categorías visibles, así que su disponible saldría
+  mal y dejaría adivinar lo privado: llegan nulos.
+- El disponible es exacto solo si **todas** las compras de esa tarjeta se anotan
+  con "Pagado con: tarjeta". Una deuda que la tarjeta ya traía se carga como una
+  compra con la tarjeta (ver decisión 16 de `06-historia-y-decisiones.md`).
+
 ### 8.4 Deudas en cuotas (programados con fin)
 
 `DeudasService.deudas(yo, ref)` (`/v1/debts/all`):

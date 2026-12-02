@@ -150,6 +150,7 @@ const DeudasScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             <AppText variant="subtitle" color={t.owed > 0 ? colors.expense : colors.textSecondary} style={{ fontWeight: '800' }}>
               {formatCurrency(t.owed)}
             </AppText>
+            {t.creditLimit != null && t.available != null && <BarraDeCupo cupo={t.creditLimit} disponible={t.available} />}
             {t.owed > 0 && (
               <AppText variant="caption" color={colors.textSecondary}>
                 {t.dueNow > 0
@@ -206,7 +207,7 @@ const DeudasScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               <AppText variant="label" color={colors.text} style={{ fontWeight: '700' }}>Anotar compra</AppText>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.boton, { borderColor: colors.border, borderWidth: 1 }]}
-              onPress={() => setEditando({ id: t.id, name: t.name, paymentDay: t.paymentDay ?? null, cutoffDay: t.cutoffDay ?? null, color: t.color || '#6C5CE7' })}
+              onPress={() => setEditando({ id: t.id, name: t.name, paymentDay: t.paymentDay ?? null, cutoffDay: t.cutoffDay ?? null, creditLimit: t.creditLimit ?? null, color: t.color || '#6C5CE7' })}
               accessibilityRole="button" accessibilityLabel={`Editar ${t.name}`}>
               <AppText variant="label" color={colors.text} style={{ fontWeight: '700' }}>Editar</AppText>
             </TouchableOpacity>
@@ -336,7 +337,31 @@ const DeudasScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   );
 };
 
+/**
+ * Cuanto del cupo se esta usando. El disponible lo calcula el servidor
+ * (cupo - lo que se debe); aqui solo se pinta. Pasarse del cupo se dice claro.
+ */
+const BarraDeCupo: React.FC<{ cupo: number; disponible: number }> = ({ cupo, disponible }) => {
+  const { colors } = useTheme();
+  const usado = cupo > 0 ? Math.min(1, Math.max(0, (cupo - disponible) / cupo)) : 1;
+  const pasado = disponible < 0;
+  const color = pasado || usado >= 0.9 ? colors.danger : usado >= 0.7 ? colors.warning : colors.success;
+  const texto = pasado
+    ? `Te pasaste del cupo por ${formatCurrency(-disponible)}`
+    : `Disponible ${formatCurrency(disponible)} de ${formatCurrency(cupo)}`;
+  return (
+    <View style={{ gap: 4 }} accessible accessibilityLabel={texto}>
+      <View style={[styles.cupoFondo, { backgroundColor: colors.border }]}>
+        <View style={[styles.cupoUsado, { backgroundColor: color, width: `${Math.round(usado * 100)}%` }]} />
+      </View>
+      <AppText variant="caption" color={pasado ? colors.danger : colors.textSecondary}>{texto}</AppText>
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
+  cupoFondo: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  cupoUsado: { height: 6, borderRadius: 3 },
   pantalla: { flex: 1 },
   contenido: { padding: 16, gap: 12, paddingBottom: 32, width: '100%', maxWidth: 720, alignSelf: 'center' },
   resumen: { borderRadius: 16, padding: 16, gap: 2 },

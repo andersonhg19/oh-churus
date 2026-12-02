@@ -210,7 +210,7 @@ Implementaciones en `AUTH/service/impl/*ServiceImpl.java`. Auditoría: los servi
 | `/v1/household/remove-member` | `HouseholdController` | `HouseholdServiceImpl.removeMember` | Sacar a un miembro. |
 | `/v1/household/display-name` | `HouseholdController` | `HouseholdServiceImpl.ponerApodo` | Apodo de un miembro. |
 | `/v1/household/by-user` | `HouseholdController` | `HouseholdServiceImpl.getByUser` | Mi hogar y sus miembros. |
-| `/v1/cards/save` | `CardController` | `DeudasService.guardarTarjeta` | Crear/editar tarjeta de crédito (nombre, color, día de pago y de corte). |
+| `/v1/cards/save` | `CardController` | `DeudasService.guardarTarjeta` | Crear/editar tarjeta de crédito (nombre, color, día de pago y de corte, cupo opcional). |
 | `/v1/cards/mine` | `CardController` | `DeudasService.misTarjetas` | Mis tarjetas con lo que debo en cada una. |
 | `/v1/cards/pay/{id}` | `CardController` | `DeudasService.pagarTarjeta` | Pagar la tarjeta con monto y fecha (salda las compras más viejas; el sobrante queda como abono). |
 | `/v1/cards/delete/{id}` | `CardController` | `DeudasService.borrarTarjeta` | Baja lógica de la tarjeta. |
@@ -307,6 +307,7 @@ Tablas que **siguen existiendo en budget_db sin entidad** (restos de funciones r
 | V17 `corte_de_la_tarjeta` | comun | `cutoff_day` en card. |
 | V18 `pagos_de_tarjeta` | comun | `credit` en card; tabla `oc_budget_card_payment`. |
 | V19 `pagos_de_tarjeta_con_rls` | postgresql | Política RLS `p_card_payment`. |
+| V20 `cupo_de_la_tarjeta` | comun | `credit_limit` (nulo) en card. Columna nueva en tabla con RLS (V16): no necesita política nueva. |
 
 Siguiente versión libre: **V20**.
 
@@ -364,7 +365,7 @@ Siguiente versión libre: **V9**.
 | `oc_budget_card_payment` (V19) | `p_card_payment` | solo lo suyo | solo lo suyo |
 | `oc_budget_account`, `oc_budget_movement_split`, `oc_budget_import_profile`, `oc_budget_import_rule` | `p_account`, `p_movement_split`, `p_import_*` | (tablas retiradas, las políticas siguen) | |
 
-Si añades una tabla nueva con datos de usuario: crea su política en una migración `postgresql/V20+__..._con_rls.sql`, como V16/V19.
+Si añades una tabla nueva con datos de usuario: crea su política en una migración `postgresql/V21+__..._con_rls.sql`, como V16/V19.
 
 ---
 

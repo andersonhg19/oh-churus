@@ -7,7 +7,7 @@ import * as AlcanceContext from '../../contexts/AlcanceContext';
 import * as ToastContext from '../../contexts/ToastContext';
 import AhorrosScreen from '../ahorros/AhorrosScreen';
 import DeudasScreen from '../deudas/DeudasScreen';
-import { validarTarjeta } from '../deudas/FormTarjeta';
+import { validarTarjeta, leerCupo } from '../deudas/FormTarjeta';
 import { estadoService } from '../../services/estadoService';
 import { deudaService } from '../../services/deudaService';
 
@@ -184,7 +184,7 @@ describe('Deudas', () => {
     expect(getByText('Un día entre 1 y 31')).toBeTruthy();
     fireEvent.changeText(getByLabelText(/^Día de pago/), '5');
     fireEvent.press(getByLabelText('Guardar'));
-    await waitFor(() => expect(deudaService.guardarTarjeta).toHaveBeenCalledWith({ name: 'Amex', paymentDay: 5, cutoffDay: null, color: '#6C5CE7' }));
+    await waitFor(() => expect(deudaService.guardarTarjeta).toHaveBeenCalledWith({ name: 'Amex', paymentDay: 5, cutoffDay: null, creditLimit: null, color: '#6C5CE7' }));
   });
 
   it('para cambiar una deuda lleva a Programados', async () => {
@@ -238,6 +238,37 @@ describe('Deudas', () => {
     expect(await findByText(/Extracto del 5 nov: \$400\.000 · pagar antes del 20 nov/)).toBeTruthy();
     expect(getByText(/Este ciclo \(siguiente extracto\): \$90\.000/)).toBeTruthy();
   });
+
+  it('con cupo dice cuánto queda disponible, y si se pasó lo dice claro', async () => {
+    (deudaService.todas as jest.Mock).mockResolvedValueOnce({ correct: true, object: { ...deudas, cards: [
+      { ...deudas.cards[0], creditLimit: 5000000, available: 2800000 },
+      { ...deudas.cards[2], owed: 1200000, creditLimit: 1000000, available: -200000 },
+    ] } });
+    const { findByText, getByText } = render(<Envoltura><DeudasScreen navigation={nav()} /></Envoltura>);
+    expect(await findByText('Disponible $2.800.000 de $5.000.000')).toBeTruthy();
+    expect(getByText('Te pasaste del cupo por $200.000')).toBeTruthy();
+  });
+
+  it('sin cupo (o de la pareja, que no lo trae) no se pinta barra de cupo', async () => {
+    const { findByText, queryByText } = render(<Envoltura><DeudasScreen navigation={nav()} /></Envoltura>);
+    await findByText('Visa');
+    expect(queryByText(/Disponible/)).toBeNull();
+  });
+
+  it('el cupo se escribe con puntos, se guarda como número, y editar la tarjeta no lo borra', async () => {
+    (deudaService.todas as jest.Mock).mockResolvedValue({ correct: true, object: { ...deudas, cards: [
+      { ...deudas.cards[0], creditLimit: 5000000, available: 2800000 },
+    ] } });
+    (deudaService.guardarTarjeta as jest.Mock).mockResolvedValue({ correct: true, object: { id: 1 } });
+    const { findByLabelText, getByLabelText } = render(<Envoltura><DeudasScreen navigation={nav()} /></Envoltura>);
+    fireEvent.press(await findByLabelText(/^Tarjeta Visa/));
+    fireEvent.press(getByLabelText('Editar Visa'));
+    expect(getByLabelText(/^Cupo/).props.value).toBe('5000000');
+    fireEvent.changeText(getByLabelText(/^Día de pago/), '10');
+    fireEvent.press(getByLabelText('Guardar'));
+    await waitFor(() => expect(deudaService.guardarTarjeta).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1, paymentDay: 10, creditLimit: 5000000 })));
+  });
 });
 
 describe('validarTarjeta', () => {
@@ -247,6 +278,15 @@ describe('validarTarjeta', () => {
     expect(validarTarjeta('Visa', '')).toEqual({});
     expect(validarTarjeta('Visa', '0').dia).toBeTruthy();
     expect(validarTarjeta('Visa', '31')).toEqual({});
+  });
+
+  it('el cupo es opcional; si se escribe, tiene que tener número', () => {
+    expect(validarTarjeta('Visa', '', '', '')).toEqual({});
+    expect(validarTarjeta('Visa', '', '', '5.000.000')).toEqual({});
+    expect(validarTarjeta('Visa', '', '', 'mucho').cupo).toBe('Escribe el cupo, o déjalo vacío');
+    expect(leerCupo('5.000.000')).toBe(5000000);
+    expect(leerCupo('$ 1.200.000')).toBe(1200000);
+    expect(leerCupo('')).toBeNull();
   });
 });
 

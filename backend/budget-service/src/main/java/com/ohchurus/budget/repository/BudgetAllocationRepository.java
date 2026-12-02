@@ -31,6 +31,19 @@ public interface BudgetAllocationRepository extends JpaRepository<BudgetAllocati
                                                        @Param("householdIds") List<Long> householdIds,
                                                        @Param("periodStart") LocalDate periodStart);
 
+    /**
+     * Las del periodo, VIVAS O BORRADAS. La copia automatica no repone una
+     * categoria cuya asignacion se borro a proposito este mes: borrar es
+     * "este mes no", igual que borrar un pendiente.
+     */
+    @Query("SELECT a FROM BudgetAllocation a WHERE a.periodStart = :periodStart " +
+            "AND (a.userId = :userId OR a.householdId IN :householdIds)")
+    List<BudgetAllocation> findAllForUserAndHouseholdIncluyendoBorradas(@Param("userId") Long userId,
+                                                                        @Param("householdIds") List<Long> householdIds,
+                                                                        @Param("periodStart") LocalDate periodStart);
+
+    List<BudgetAllocation> findByUserIdAndPeriodStart(Long userId, LocalDate periodStart);
+
     // Personal only for a user
     List<BudgetAllocation> findByUserIdAndPeriodStartAndActiveTrue(Long userId, LocalDate periodStart);
 

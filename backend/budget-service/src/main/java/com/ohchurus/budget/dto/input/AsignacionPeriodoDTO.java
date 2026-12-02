@@ -29,6 +29,10 @@ public class AsignacionPeriodoDTO {
 
     private LocalDate referenceDate;
 
+    /* Solo copy-previous: true = la copia que hace la app sola al abrirse
+       (no repone lo que se borro a proposito este periodo). */
+    private Boolean automatic;
+
     /* Un budgetStartDay:null explicito llegaba como null y rompia el calculo
        del periodo; el Map lo trataba como ausente y ponia 1. Se conserva. */
     public Integer getBudgetStartDay() {

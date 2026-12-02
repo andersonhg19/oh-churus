@@ -78,6 +78,11 @@ Exportar a Excel se queda.
   quitó el texto de ayuda).
 - **7.5** — lo pagado con el ahorro no cuenta como gasto del sueldo en el
   centro de la dona ni en el total de Movimientos.
+- **7.8** — el mes arranca solo: al abrir el Inicio (una vez al día) se crean
+  los pagos programados del mes y, si falta, se copia el presupuesto anterior
+  ajustado a los programados (lo que terminó sale, lo nuevo entra). Motivo: el
+  1 de diciembre no apareció nada por confirmar y el periodo quedó sin
+  presupuesto, porque ambas cosas dependían de botones.
 
 ---
 
@@ -247,6 +252,15 @@ falta. No las borres ni las reutilices sin preguntar.
 17. **Todo movimiento es editable porque la vida real no cuadra con el plan**
     (llega una extra en el sueldo, un recibo sube). Que un monto real difiera
     del programado no es un error.
+
+18. **El mes arranca solo, pero lo borrado se respeta** (ola 7.8).
+    - *Por qué:* los usuarios esperaban que los programados y el presupuesto
+      "se cargaran solos"; dependían de botones que nadie presionaba.
+    - *Cómo:* crear pendientes es idempotente y lo borrado no vuelve (§5.3 de
+      reglas); la copia automática del presupuesto no pisa lo puesto ni repone
+      una asignación borrada ese periodo, y se ajusta a los programados para no
+      arrastrar cuotas que ya terminaron. No es el "arrastre" retirado: no lleva
+      saldos de un mes a otro, solo repite el plan.
 
 Además siguen vigentes las invariantes técnicas de las olas 1–4 (identidad del
 token, "no existe" en vez de "no puedes", Flyway con `validate`, guardarraíles de

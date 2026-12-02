@@ -22,6 +22,7 @@ jest.mock('@react-navigation/native', () => ({
   DrawerActions: { openDrawer: () => ({ type: 'OPEN_DRAWER' }) },
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('../../services/prepararElMes', () => ({ prepararElMes: jest.fn(async () => false) }));
 jest.mock('../../services/estadoService', () => ({ estadoService: { periodo: jest.fn(), historial: jest.fn() } }));
 jest.mock('../../services/dashboardService', () => ({ dashboardService: { getPending: jest.fn() } }));
 jest.mock('../../services/deudaService', () => ({ deudaService: { todas: jest.fn() } }));

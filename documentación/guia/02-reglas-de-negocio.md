@@ -215,6 +215,18 @@ Pedir PERSONA de alguien que no es del hogar ⇒ 400. El front arranca en PERSON
   privadas de otro (`visibles`): **manda cómo está la categoría HOY**.
 - `copiarDelAnterior` (`/copy-previous`): copia las del periodo anterior **solo a
   categorías sin asignación** en el actual, conservando el dueño original.
+  - **Ajustada a los programados (ola 7.8):** monto = anterior + lo que suman los
+    programados de la categoría en este periodo − lo que sumaban en el anterior
+    (`PresupuestoDeProgramados`, con el monto del programado, no lo pagado). Lo
+    que terminó (el Éxito) sale, lo nuevo (el aseo) entra, el margen puesto a mano
+    queda. Un programado **borrado** cuenta en el anterior por sus pagos
+    confirmados. Si da 0 o menos, no se crea.
+  - `automatic=true` es la copia que hace la app sola: además **no repone** una
+    categoría cuya asignación se borró este periodo (borrar = "este mes no").
+- **El mes arranca solo (ola 7.8):** la primera vez al día que se abre el Inicio,
+  el front (`FE/services/prepararElMes.ts`) llama `generate-pending` y
+  `copy-previous` con `automatic=true`, antes de traer las cifras. Si falla, el
+  Inicio sigue.
 - `delete`: lógico.
 - El campo `status` y el "cierre automático" ya no existen (comentario en `BudgetAllocation`, V7).
 
@@ -291,7 +303,8 @@ transacción propia (`REQUIRES_NEW`):
 6. `crearPendiente`: `userId = pagadorDe(programado)`, `amount = programado.amount`
    (o 0), `description = name`, `confirmed=false`, `periodStart = clave`.
 
-En el front hoy solo lo llama `FE/screens/scheduled/ScheduledScreen.tsx`. Las
+Lo llaman el Inicio una vez al día (`FE/services/prepararElMes.ts`, §4) y el botón
+de `FE/screens/scheduled/ScheduledScreen.tsx`. Las
 pantallas de Inicio/Presupuesto no lo necesitan para sus cifras porque el estado
 cuenta las ocurrencias no generadas como `PREVISTO` (§10).
 
@@ -655,7 +668,7 @@ Citadas de comentarios del código (parafraseadas).
 19. **`freeToSpend` usa lo esperado, no lo recibido** — si la quincena de la pareja no ha llegado, el hogar está "esperando", no en rojo; lo de hoy es `freeNow`.
 20. **Una categoría es de ahorro por sus programados, no por el periodo** — `EstadoDelPeriodoService.calcular` bloque `deAhorro`.
 21. **Manda cómo está la categoría HOY** — asignaciones de una categoría que pasó a privada desaparecen del hogar (`EstadoDelPeriodoService` paso 1, `BudgetAllocationServiceImpl.visibles`).
-22. **Copiar el presupuesto anterior no pisa lo ya puesto** — `copiarDelAnterior`.
+22. **Copiar el presupuesto anterior no pisa lo ya puesto y sigue a los programados** — `copiarDelAnterior`, `PresupuestoDeProgramados`; la copia automática no repone lo borrado este periodo.
 23. **Subcategoría con padre invisible sube a raíz** — `CategoryServiceImpl.getTree`.
 24. **Invitar a alguien que ya tiene hogar falla con el mismo mensaje que si no existiera** — `HouseholdServiceImpl.noSePuedeAgregar`.
 25. **`confirmed` nulo al editar no confirma** — `MovementSaveDTO`: si no, corregir el valor de un pendiente lo daba por pagado.
@@ -718,7 +731,7 @@ sin pedir permiso (sistema en producción).
 5. **`CategoryServiceImpl.updateCategory`**: el primer chequeo de duplicado usa `dto.getUserId()` (del cuerpo, normalmente nulo); además cualquier miembro que vea una categoría compartida puede cambiarle el tipo (INCOME↔EXPENSE, aun con movimientos) o volverla privada (`householdId = null`).
 6. **Sub-gastos con tarjeta**: `validarTarjeta` no impide `cardId` en un hijo; `DeudasService.resumen`/`pagarTarjeta` no usan `Computables`, así que padre e hijo con tarjeta sumarían dos veces en lo que se debe.
 7. **`Category.reimbursable`** se guarda pero no lo usa ningún cálculo. `BudgetAllocationRepository.findTodasParaElArrastre` y `ScheduledMovementRepository.findActiveInPeriod` no tienen llamadas (restos del arrastre).
-8. **Comentarios que hablan de "el panel"** (`generatePending`, `DashboardServiceImpl`, `ExcelExportService`): ese panel ya no existe; `generate-pending` solo lo llama la pantalla de Programados.
+8. **Comentarios que hablan de "el panel"** (`generatePending`, `DashboardServiceImpl`, `ExcelExportService`): ese panel ya no existe; `generate-pending` lo llaman el Inicio (una vez al día) y la pantalla de Programados.
 9. **Front con texto desactualizado**: `FE/screens/ahorros/AhorrosScreen.tsx` dice "Un ahorro es una categoría de tipo Ahorro", pero ese tipo no existe (§6.1).
 10. **`mensualizado`**: DAILY ×30 mientras WEEKLY/BIWEEKLY usan 52/12 y 26/12 (año real).
 11. **`LoadData`** siembra datos demo si `app.seed-data-enabled` (por defecto `true`) y la tabla de categorías está vacía.

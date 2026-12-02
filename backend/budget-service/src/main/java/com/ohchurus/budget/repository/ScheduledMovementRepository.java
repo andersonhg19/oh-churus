@@ -54,4 +54,17 @@ public interface ScheduledMovementRepository extends JpaRepository<ScheduledMove
             "  (SELECT c.id FROM Category c WHERE c.householdId IN :householdIds AND c.active = true)))")
     List<ScheduledMovement> findHouseholdActive(@Param("userId") Long userId,
                                                  @Param("householdIds") List<Long> householdIds);
+
+    /**
+     * Como findHouseholdActive, pero tambien los borrados. Copiar el presupuesto
+     * necesita saber que un programado se borro el mes pasado: si no, su monto
+     * se quedaba pegado para siempre en la asignacion copiada.
+     */
+    @Query("SELECT s FROM ScheduledMovement s WHERE " +
+            "(s.userId = :userId OR (s.categoryId IN " +
+            "  (SELECT c.id FROM Category c WHERE c.householdId IN :householdIds AND c.active = true)))")
+    List<ScheduledMovement> findHouseholdTodos(@Param("userId") Long userId,
+                                               @Param("householdIds") List<Long> householdIds);
+
+    List<ScheduledMovement> findByUserId(Long userId);
 }

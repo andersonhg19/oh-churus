@@ -16,10 +16,14 @@ export const budgetAllocationService = {
     return res.data;
   },
 
-  /** Trae lo del periodo anterior a las categorias que aun no tienen nada. */
-  copyPrevious: async (budgetStartDay: number, referenceDate?: string) => {
+  /**
+   * Trae lo del periodo anterior a las categorias que aun no tienen nada,
+   * ajustado a sus programados. automatic: la copia que hace la app sola (no
+   * repone lo que se borro a proposito este periodo).
+   */
+  copyPrevious: async (budgetStartDay: number, referenceDate?: string, automatic?: boolean) => {
     const res = await api.post<ResultDTO<{ copied: number }>>(`${BASE}/copy-previous`, {
-      budgetStartDay, referenceDate: referenceDate || undefined,
+      budgetStartDay, referenceDate: referenceDate || undefined, automatic: automatic || undefined,
     });
     return res.data;
   },

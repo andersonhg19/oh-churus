@@ -289,6 +289,59 @@ class ElPlanDeLaQuincenaTest {
         java.math.BigDecimal noviembre = asignaciones.findAll().stream()
                 .filter(a -> Boolean.TRUE.equals(a.getActive()) && java.time.LocalDate.of(2026, 11, 1).equals(a.getPeriodStart()))
                 .map(a -> a.getAllocatedAmount()).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
-        assertThat(noviembre).isEqualByComparingTo("4300000");
+        /* Casa 3.100.000 (ya puesto) + Mercado 1.200.000 de octubre + los 600.000
+           del mercado programado, que en octubre no existia (ola 7.8). */
+        assertThat(noviembre).isEqualByComparingTo("4900000");
+    }
+
+    @Test
+    @DisplayName("el presupuesto copiado sigue a los programados: lo que termino sale, lo nuevo entra, el margen queda")
+    void copiarAjustaPorLosProgramados() throws Exception {
+        // Noviembre: Deuda = computador (1.000.000) + Exito, que dura un mes (580.000).
+        programar(SAMY, "Exito", deuda, "580000", 3, "PAYMENT", 1, null);
+        // Diciembre: entra el aseo en Casa.
+        pedir(ANDY, "/v1/scheduled/save", "{\"name\":\"Aseo\",\"categoryId\":" + casa
+                + ",\"amount\":400000,\"frequency\":\"MONTHLY\",\"startDate\":\"2026-12-01\",\"dayOfMonth\":1}");
+        // El celular de Samy se pago en noviembre y despues se borro el programado.
+        Long celular = programados.findAll().stream().filter(p -> "Plan celular Samy".equals(p.getName()))
+                .findFirst().orElseThrow().getId();
+        movimientos.save(com.ohchurus.budget.entity.Movement.builder().userId(SAMY).categoryId(suscripcion)
+                .amount(new BigDecimal("30000")).date(java.time.LocalDate.of(2026, 11, 1))
+                .periodStart(java.time.LocalDate.of(2026, 11, 1)).scheduledMovementId(celular)
+                .confirmed(true).active(true).build());
+        programados.findById(celular).ifPresent(p -> { p.setActive(false); programados.save(p); });
+
+        String nov = "\"budgetStartDay\":1,\"referenceDate\":\"2026-11-15\"";
+        pedir(SAMY, "/v1/budget-allocation/save", "{\"categoryId\":" + deuda + ",\"amount\":1580000," + nov + "}");
+        pedir(ANDY, "/v1/budget-allocation/save", "{\"categoryId\":" + casa + ",\"amount\":2500000," + nov + "}");
+        pedir(ANDY, "/v1/budget-allocation/save", "{\"categoryId\":" + personalAndy + ",\"amount\":1050000," + nov + "}");
+        pedir(SAMY, "/v1/budget-allocation/save", "{\"categoryId\":" + suscripcion + ",\"amount\":30000," + nov + "}");
+        pedir(SAMY, "/v1/budget-allocation/save", "{\"categoryId\":" + mercado + ",\"amount\":1200000," + nov + "}");
+
+        // Mercado de diciembre se borro a proposito: la copia automatica no lo repone.
+        java.time.LocalDate dic = java.time.LocalDate.of(2026, 12, 1);
+        asignaciones.save(com.ohchurus.budget.entity.BudgetAllocation.builder().userId(SAMY).categoryId(mercado)
+                .householdId(categorias.findById(mercado).orElseThrow().getHouseholdId())
+                .periodStart(dic).periodEnd(java.time.LocalDate.of(2026, 12, 31))
+                .allocatedAmount(new BigDecimal("1200000")).active(false).build());
+
+        JsonNode r = pedir(ANDY, "/v1/budget-allocation/copy-previous",
+                "{\"budgetStartDay\":1,\"referenceDate\":\"2026-12-02\",\"automatic\":true}");
+        assertThat(r.path("correct").asBoolean()).as(r.toString()).isTrue();
+
+        java.util.Map<Long, BigDecimal> diciembre = new java.util.HashMap<>();
+        asignaciones.findAll().stream()
+                .filter(a -> Boolean.TRUE.equals(a.getActive()) && dic.equals(a.getPeriodStart()))
+                .forEach(a -> diciembre.put(a.getCategoryId(), a.getAllocatedAmount()));
+        assertThat(diciembre.get(deuda)).as("sin el Exito").isEqualByComparingTo("1000000");
+        assertThat(diciembre.get(casa)).as("arriendo + aseo + el margen de 200.000").isEqualByComparingTo("2900000");
+        assertThat(diciembre.get(personalAndy)).as("sin programados: igual").isEqualByComparingTo("1050000");
+        assertThat(diciembre).as("el celular se borro: no queda nada que presupuestar").doesNotContainKey(suscripcion);
+        assertThat(diciembre).as("borrado a proposito este mes").doesNotContainKey(mercado);
+
+        // A mano (el boton) si repone lo borrado.
+        pedir(ANDY, "/v1/budget-allocation/copy-previous", "{\"budgetStartDay\":1,\"referenceDate\":\"2026-12-02\"}");
+        assertThat(asignaciones.findAll().stream().anyMatch(a -> Boolean.TRUE.equals(a.getActive())
+                && dic.equals(a.getPeriodStart()) && mercado.equals(a.getCategoryId()))).isTrue();
     }
 }

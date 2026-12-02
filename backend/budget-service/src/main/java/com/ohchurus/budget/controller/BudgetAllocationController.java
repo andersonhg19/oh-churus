@@ -51,7 +51,8 @@ public class BudgetAllocationController {
     @PostMapping(value = "/copy-previous", produces = "application/json")
     public ResponseEntity<ResultDTO> copyPrevious(@Valid @RequestBody AsignacionPeriodoDTO body) {
         Long userId = com.ohchurus.budget.util.SecurityUtils.getAuthenticatedUserId();
-        return ResponseEntity.ok(service.copiarDelAnterior(userId, body.getBudgetStartDay(), body.getReferenceDate()));
+        return ResponseEntity.ok(service.copiarDelAnterior(userId, body.getBudgetStartDay(), body.getReferenceDate(),
+                Boolean.TRUE.equals(body.getAutomatic())));
     }
 
     @PostMapping(value = "/delete/{id}", produces = "application/json")

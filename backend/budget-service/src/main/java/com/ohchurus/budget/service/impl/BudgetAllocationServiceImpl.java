@@ -30,12 +30,15 @@ public class BudgetAllocationServiceImpl {
     private final MovementRepository movementRepository;
     private final CategoryRepository categoryRepository;
     private final HouseholdServiceImpl householdService;
+    private final PresupuestoDeProgramados presupuestoDeProgramados;
 
     public BudgetAllocationServiceImpl(BudgetAllocationRepository allocationRepository,
                                         MovementRepository movementRepository,
                                         CategoryRepository categoryRepository,
                                         HouseholdServiceImpl householdService,
-                                       com.ohchurus.budget.util.ControlAcceso acceso) {
+                                       com.ohchurus.budget.util.ControlAcceso acceso,
+                                        PresupuestoDeProgramados presupuestoDeProgramados) {
+        this.presupuestoDeProgramados = presupuestoDeProgramados;
         this.allocationRepository = allocationRepository;
         this.movementRepository = movementRepository;
         this.categoryRepository = categoryRepository;
@@ -153,9 +156,24 @@ public class BudgetAllocationServiceImpl {
      *
      * Se copia cada asignacion con su dueno original. Las compartidas las
      * puede copiar cualquiera del hogar; las privadas de otro ni se leen.
+     *
+     * El monto se AJUSTA a los programados (ola 7.8): anterior + lo que suman
+     * los programados de la categoria este periodo − lo que sumaban el
+     * anterior. Asi lo que termino (el Exito) no se copia, lo nuevo (el aseo)
+     * entra, y el margen que se puso a mano encima de los programados se
+     * conserva. Nunca baja de cero.
+     *
+     * automatico=true es la copia que hace la app sola al abrirse: ademas de
+     * respetar lo ya puesto, NO repone una categoria cuya asignacion se borro
+     * este periodo (borrar es "este mes no").
      */
     @Transactional
     public ResultDTO copiarDelAnterior(Long userId, Integer budgetStartDay, LocalDate referenceDate) {
+        return copiarDelAnterior(userId, budgetStartDay, referenceDate, false);
+    }
+
+    @Transactional
+    public ResultDTO copiarDelAnterior(Long userId, Integer budgetStartDay, LocalDate referenceDate, boolean automatico) {
         try {
             int dia = budgetStartDay != null ? budgetStartDay : 1;
             LocalDate ref = referenceDate != null ? referenceDate : LocalDate.now();
@@ -170,20 +188,30 @@ public class BudgetAllocationServiceImpl {
             List<BudgetAllocation> actuales = !hIds.isEmpty()
                     ? allocationRepository.findAllForUserAndHousehold(userId, hIds, periodStart)
                     : allocationRepository.findByUserIdAndPeriodStartAndActiveTrue(userId, periodStart);
+            if (automatico) {
+                actuales = !hIds.isEmpty()
+                        ? allocationRepository.findAllForUserAndHouseholdIncluyendoBorradas(userId, hIds, periodStart)
+                        : allocationRepository.findByUserIdAndPeriodStart(userId, periodStart);
+            }
             java.util.Set<Long> yaTienen = actuales.stream().map(BudgetAllocation::getCategoryId)
                     .collect(Collectors.toSet());
+            Map<Long, BigDecimal> planAntes = presupuestoDeProgramados.porCategoria(userId, anteriorStart, periodStart.minusDays(1));
+            Map<Long, BigDecimal> planAhora = presupuestoDeProgramados.porCategoria(userId, periodStart, periodEnd);
 
             int copiadas = 0;
             for (BudgetAllocation a : anteriores) {
                 if (yaTienen.contains(a.getCategoryId())) continue;
                 if (categoryRepository.findByIdAndActiveTrue(a.getCategoryId()).isEmpty()) continue;
+                /* Todo lo de la categoria termino y no tenia margen: no queda nada que presupuestar. */
+                BigDecimal monto = ajustado(a, planAntes, planAhora);
+                if (monto.signum() == 0) continue;
                 allocationRepository.save(BudgetAllocation.builder()
                         .userId(a.getUserId())
                         .categoryId(a.getCategoryId())
                         .householdId(a.getHouseholdId())
                         .periodStart(periodStart)
                         .periodEnd(periodEnd)
-                        .allocatedAmount(a.getAllocatedAmount())
+                        .allocatedAmount(monto)
                         .notes(a.getNotes())
                         .active(true)
                         .build());
@@ -200,6 +228,14 @@ public class BudgetAllocationServiceImpl {
             log.error("Error copying allocations: {}", e.getMessage(), e);
             return new ResultDTO(false, "Error copying allocations", 500);
         }
+    }
+
+    /** Lo anterior, corrido por lo que cambiaron los programados de la categoria. */
+    private static BigDecimal ajustado(BudgetAllocation a, Map<Long, BigDecimal> antes, Map<Long, BigDecimal> ahora) {
+        BigDecimal base = a.getAllocatedAmount() != null ? a.getAllocatedAmount() : BigDecimal.ZERO;
+        BigDecimal r = base.add(ahora.getOrDefault(a.getCategoryId(), BigDecimal.ZERO))
+                .subtract(antes.getOrDefault(a.getCategoryId(), BigDecimal.ZERO));
+        return r.signum() < 0 ? BigDecimal.ZERO : r;
     }
 
     /**

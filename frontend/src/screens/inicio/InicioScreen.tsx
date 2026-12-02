@@ -15,6 +15,7 @@ import { useCarga, exigir } from '../../hooks/useCarga';
 import { estadoService, EstadoDelPeriodo } from '../../services/estadoService';
 import { dashboardService } from '../../services/dashboardService';
 import { deudaService } from '../../services/deudaService';
+import { prepararElMes } from '../../services/prepararElMes';
 import { categoryService } from '../../services/categoryService';
 import { Category } from '../../types';
 import { deudasDelAlcance } from '../../utils/deudas';
@@ -105,6 +106,10 @@ const InicioScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 
   const traer = useCallback(async () => {
     if (!user) return;
+    /* Primero el mes: si hoy aun no se crearon los pagos ni se copio el
+       presupuesto, se hace antes de traer las cifras, para que lo por
+       confirmar ya aparezca. Una vez al dia. */
+    await prepararElMes(String(user.userId), corte);
     const [e, p] = await Promise.all([
       estadoService.periodo(corte, periodo.inicio, alcance),
       dashboardService.getPending(user.userId, corte, periodo.inicio),

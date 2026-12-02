@@ -1970,6 +1970,15 @@
               "format" : "int64",
               "type" : "integer"
             }
+          },
+          {
+            "in" : "query",
+            "name" : "budgetStartDay",
+            "required" : false,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
           }
         ],
         "responses" : {

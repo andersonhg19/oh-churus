@@ -28,10 +28,12 @@ export const scheduledService = {
     return response.data;
   },
 
-  delete: async (id: string) => {
-    const response = await api.post<ResultDTO<null>>(
-      `${BASE}/delete/${id}`,
-    );
+  /* Con el dia de corte, el presupuesto del periodo deja de contar lo borrado (ola 7.10). */
+  delete: async (id: string, budgetStartDay?: number) => {
+    const url = `${BASE}/delete/${id}`;
+    const response = budgetStartDay
+      ? await api.post<ResultDTO<null>>(url, undefined, { params: { budgetStartDay } })
+      : await api.post<ResultDTO<null>>(url);
     return response.data;
   },
 

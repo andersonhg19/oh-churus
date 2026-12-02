@@ -185,7 +185,7 @@ const ScheduledFormScreen: React.FC<Props> = ({ navigation, route }) => {
   const borrarProgramado = useCallback(async () => {
     if (!existing) return;
     try {
-      const res = await scheduledService.delete(String(existing.id));
+      const res = await scheduledService.delete(String(existing.id), user?.budgetStartDay);
       if (res.correct) {
         showToast('success', 'Listo', 'Programado eliminado y sus pendientes cancelados');
         navigation.goBack();
@@ -239,6 +239,8 @@ const ScheduledFormScreen: React.FC<Props> = ({ navigation, route }) => {
         ...(payer !== null && miembros.length > 1 && !esPrivada && { payerUserId: payer }),
         /* Al editar, 0 = quitar el ahorro; al crear, sin ahorro no se manda. */
         fundedFromCategoryId: pagaConAhorro ? Number(delAhorro) : (isEdit ? 0 : undefined),
+        /* Para que el presupuesto del periodo siga al cambio (ola 7.10). */
+        budgetStartDay: user?.budgetStartDay,
       };
       const res = await scheduledService.save(data);
       if (res.correct) {

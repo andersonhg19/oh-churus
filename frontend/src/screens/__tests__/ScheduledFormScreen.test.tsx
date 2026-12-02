@@ -124,7 +124,7 @@ describe('ScheduledFormScreen', () => {
     expect(scheduledService.delete).not.toHaveBeenCalled();
 
     confirmarUltimaAlerta();
-    await waitFor(() => expect(scheduledService.delete).toHaveBeenCalledWith('s1'));
+    await waitFor(() => expect(scheduledService.delete).toHaveBeenCalledWith('s1', 1));
   });
 
   it('ofrece el patron "el tercer viernes" y la politica de fin de semana', () => {

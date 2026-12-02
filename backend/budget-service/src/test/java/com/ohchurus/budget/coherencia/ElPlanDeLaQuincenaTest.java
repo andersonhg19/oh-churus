@@ -382,4 +382,34 @@ class ElPlanDeLaQuincenaTest {
         assertThat(pedir(SAMY, "/v1/scheduled/save", "{" + credito.replace("Credito", "Otro") + ",\"fundedFromCategoryId\":" + deuda + "}")
                 .path("correct").asBoolean()).isFalse();
     }
+
+    @Test
+    @DisplayName("crear, cambiar o borrar un programado a mitad de mes mueve el presupuesto del periodo")
+    void elPresupuestoSigueAlProgramado() throws Exception {
+        java.time.LocalDate ini = com.ohchurus.budget.util.PeriodUtils.getStartOfPeriod(1, java.time.LocalDate.now());
+        pedir(ANDY, "/v1/budget-allocation/save", "{\"categoryId\":" + casa
+                + ",\"amount\":2500000,\"budgetStartDay\":1,\"referenceDate\":\"" + ini + "\"}");
+        java.util.function.Supplier<BigDecimal> casaDelMes = () -> asignaciones
+                .findByCategoryIdAndPeriodStartAndActiveTrue(casa, ini).orElseThrow().getAllocatedAmount();
+
+        String aseo = "\"name\":\"Aseo\",\"categoryId\":" + casa + ",\"frequency\":\"MONTHLY\",\"startDate\":\""
+                + ini + "\",\"dayOfMonth\":1,\"budgetStartDay\":1";
+        JsonNode r = pedir(ANDY, "/v1/scheduled/save", "{" + aseo + ",\"amount\":400000}");
+        Long id = r.path("object").path("id").asLong();
+        assertThat(casaDelMes.get()).as("entra el aseo").isEqualByComparingTo("2900000");
+
+        pedir(ANDY, "/v1/scheduled/save", "{\"id\":" + id + "," + aseo + ",\"amount\":300000}");
+        assertThat(casaDelMes.get()).as("el aseo baja").isEqualByComparingTo("2800000");
+
+        // Sin dia de corte no se sabe el periodo: no se toca nada.
+        pedir(ANDY, "/v1/scheduled/delete/" + id, null);
+        assertThat(casaDelMes.get()).isEqualByComparingTo("2800000");
+        r = pedir(ANDY, "/v1/scheduled/save", "{" + aseo.replace("Aseo", "Aseo 2") + ",\"amount\":100000}");
+        pedir(ANDY, "/v1/scheduled/delete/" + r.path("object").path("id").asLong() + "?budgetStartDay=1", null);
+        assertThat(casaDelMes.get()).as("+100.000 al crear, -100.000 al borrar").isEqualByComparingTo("2800000");
+
+        // Una categoria sin asignacion no gana una: el estado ya usa lo planeado.
+        pedir(ANDY, "/v1/scheduled/save", "{" + aseo.replace(String.valueOf(casa), String.valueOf(salud)) + ",\"amount\":50000}");
+        assertThat(asignaciones.findByCategoryIdAndPeriodStartAndActiveTrue(salud, ini)).isEmpty();
+    }
 }

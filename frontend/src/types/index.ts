@@ -285,6 +285,8 @@ export interface ScheduledMovement {
   notes?: string;
   /** Ola 7.9: el ahorro con el que se paga (nulo = con los fondos del mes). */
   fundedFromCategoryId?: number | null;
+  /** Solo al guardar: el dia de corte, para que el presupuesto del periodo siga al cambio. */
+  budgetStartDay?: number;
   effectivePayerUserId?: number;
   payerName?: string;
   remainingOccurrences?: number;

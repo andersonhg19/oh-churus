@@ -223,6 +223,12 @@ Pedir PERSONA de alguien que no es del hogar ⇒ 400. El front arranca en PERSON
     confirmados. Si da 0 o menos, no se crea.
   - `automatic=true` es la copia que hace la app sola: además **no repone** una
     categoría cuya asignación se borró este periodo (borrar = "este mes no").
+- **El presupuesto sigue al programado (ola 7.10):** crear, editar o borrar un
+  programado con `budgetStartDay` (el front lo manda; en borrar va como parámetro)
+  mueve la asignación **del periodo actual** de cada categoría tocada por la
+  diferencia de lo que suman sus programados (`PresupuestoQueSigueAlPlan`). Sin
+  asignación no se crea ninguna; nunca baja de cero; sin día de corte no actúa.
+  Así la copia del mes siguiente no sale descuadrada.
 - **El mes arranca solo (ola 7.8):** la primera vez al día que se abre el Inicio,
   el front (`FE/services/prepararElMes.ts`) llama `generate-pending` y
   `copy-previous` con `automatic=true`, antes de traer las cifras. Si falla, el

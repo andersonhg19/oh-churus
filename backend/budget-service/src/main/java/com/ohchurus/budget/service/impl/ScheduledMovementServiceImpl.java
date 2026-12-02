@@ -69,6 +69,22 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
     private final HouseholdServiceImpl householdService;
     private final com.ohchurus.budget.util.ControlAcceso acceso;
 
+    /* Ola 7.10: el presupuesto del periodo sigue al programado que cambia a
+       mitad de mes. Por campo (no constructor) para no romper las pruebas
+       unitarias que arman el servicio con mocks: alli queda nulo y no actua. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PresupuestoQueSigueAlPlan presupuestoQueSigue;
+
+    private PresupuestoQueSigueAlPlan.Foto fotoDelPresupuesto(Integer corte) {
+        return presupuestoQueSigue != null
+                ? presupuestoQueSigue.foto(com.ohchurus.budget.util.SecurityUtils.getAuthenticatedUserId(), corte)
+                : null;
+    }
+
+    private void ajustarPresupuesto(PresupuestoQueSigueAlPlan.Foto antes, Long... categorias) {
+        if (presupuestoQueSigue != null) presupuestoQueSigue.ajustar(antes, java.util.Arrays.asList(categorias));
+    }
+
     public ScheduledMovementServiceImpl(ScheduledMovementRepository scheduledMovementRepository,
                                          MovementRepository movementRepository,
                                          CategoryRepository categoryRepository,
@@ -221,7 +237,9 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
                 .active(true)
                 .build();
 
+        PresupuestoQueSigueAlPlan.Foto antesDelPresupuesto = fotoDelPresupuesto(dto.getBudgetStartDay());
         ScheduledMovement saved = scheduledMovementRepository.save(scheduled);
+        ajustarPresupuesto(antesDelPresupuesto, saved.getCategoryId());
         log.info("Scheduled movement created: id={} name={} for user {}", saved.getId(), saved.getName(), saved.getUserId());
         return new ResultDTO(scheduledMovementMapper.toResultDTO(saved));
     }
@@ -245,6 +263,7 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
         }
 
         ScheduledMovement scheduled = existing.get();
+        PresupuestoQueSigueAlPlan.Foto antesDelPresupuesto = fotoDelPresupuesto(dto.getBudgetStartDay());
         /* La firma del calendario ANTES de tocarlo: si cambia, las ocurrencias
            ya generadas quedan con claves del calendario viejo (ver
            realinearOcurrencias). */
@@ -315,6 +334,7 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
                 movementRepository.save(m);
             }
         }
+        ajustarPresupuesto(antesDelPresupuesto, antes.categoria(), saved.getCategoryId());
         log.info("Scheduled movement updated: id={}", saved.getId());
         return new ResultDTO(scheduledMovementMapper.toResultDTO(saved));
     }
@@ -523,11 +543,17 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
 
     @Override
     public ResultDTO delete(Long id) {
+        return delete(id, null);
+    }
+
+    @Override
+    public ResultDTO delete(Long id, Integer budgetStartDay) {
         Optional<ScheduledMovement> scheduled = scheduledMovementRepository.findByIdAndActiveTrue(id);
         if (scheduled.isEmpty() || !puedoTocar(scheduled.get())) {
             return new ResultDTO(false, "Scheduled movement not found", 404);
         }
 
+        PresupuestoQueSigueAlPlan.Foto antesDelPresupuesto = fotoDelPresupuesto(budgetStartDay);
         ScheduledMovement entity = scheduled.get();
         entity.setActive(false);
         scheduledMovementRepository.save(entity);
@@ -540,6 +566,7 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
             movementRepository.save(pending);
         }
 
+        ajustarPresupuesto(antesDelPresupuesto, entity.getCategoryId());
         log.info("Scheduled movement deleted (soft): id={}, pending cancelled: {}", entity.getId(), pendingFromScheduled.size());
         return new ResultDTO(true, "Scheduled movement deleted successfully", 0);
     }

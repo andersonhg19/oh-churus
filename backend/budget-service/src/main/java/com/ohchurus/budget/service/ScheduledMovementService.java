@@ -17,6 +17,11 @@ public interface ScheduledMovementService {
 
     ResultDTO generatePending(Long userId, int budgetStartDay);
 
+    /** Ola 7.10: con el dia de corte, el presupuesto del periodo sigue al borrado. */
+    default ResultDTO delete(Long id, Integer budgetStartDay) {
+        return delete(id);
+    }
+
     /** Crea las ocurrencias atrasadas que la persona reviso y acepto. */
     ResultDTO materialize(MaterializeOccurrencesDTO dto);
 

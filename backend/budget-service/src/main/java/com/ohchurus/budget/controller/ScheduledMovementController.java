@@ -46,8 +46,12 @@ public class ScheduledMovementController {
     }
 
     @PostMapping(value = "/delete/{id}", produces = "application/json")
-    public ResponseEntity<ResultDTO> delete(@PathVariable Long id) {
-        return ResponseEntity.ok(scheduledMovementService.delete(id));
+    public ResponseEntity<ResultDTO> delete(@PathVariable Long id,
+                                            @RequestParam(required = false) Integer budgetStartDay) {
+        /* Con el dia de corte, el presupuesto del periodo deja de contar lo borrado (ola 7.10). */
+        return ResponseEntity.ok(budgetStartDay == null
+                ? scheduledMovementService.delete(id)
+                : scheduledMovementService.delete(id, budgetStartDay));
     }
 
     @PostMapping(value = "/generate-pending", produces = "application/json")

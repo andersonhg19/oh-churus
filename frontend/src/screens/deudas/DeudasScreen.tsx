@@ -118,6 +118,7 @@ const DeudasScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     correr(() => scheduledService.save({
       name: d.name, categoryId: d.categoryId, amount: d.amount, frequency: 'MONTHLY' as any,
       startDate: inicioDeLaDeuda(d.dayOfMonth), durationMonths: d.durationMonths, dayOfMonth: d.dayOfMonth, kind: 'PAYMENT' as any,
+      budgetStartDay: user?.budgetStartDay,
     }) as any, () => ['Deuda creada', `${d.durationMonths} cuotas de ${formatCurrency(d.amount)}`], () => setNuevaDeuda(false));
 
   const cabeza = <Encabezado titulo="Deudas" conPeriodo={false} />;

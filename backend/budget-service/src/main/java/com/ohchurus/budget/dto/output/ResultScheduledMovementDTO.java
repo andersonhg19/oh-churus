@@ -32,6 +32,8 @@ public class ResultScheduledMovementDTO {
     private Long payerUserId;
     private com.ohchurus.budget.enums.ScheduledKind kind;
     private String notes;
+    /* Ola 7.9: el ahorro con el que se paga (nulo = con lo del mes). */
+    private Long fundedFromCategoryId;
     // Enrichment fields
     /* Quien lo paga ya resuelto (el creador si payerUserId es nulo) y su
        apodo en el hogar. */

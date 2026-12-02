@@ -68,6 +68,10 @@ public class ScheduledMovementSaveDTO {
     @Size(max = 255, message = "no puede superar los 255 caracteres")
     private String notes;
 
+    /* Ola 7.9: el ahorro con el que se paga. Al editar, nulo = no tocar y
+       0 = quitarlo (vuelve a pagarse con lo del mes). */
+    private Long fundedFromCategoryId;
+
     /* Dia de corte de quien edita. Solo se usa para re-emparejar lo ya
        generado cuando cambia el calendario: una ocurrencia sigue siendo "la
        misma" si cae en el mismo periodo de presupuesto. Nulo = dia 1. */

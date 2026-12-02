@@ -111,6 +111,33 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
                 .orElse(null);
     }
 
+    /**
+     * Ola 7.9: un programado puede pagarse con un ahorro (fondo de pago): el
+     * credito que Samy aparta en las quincenas de un mes y paga a inicio del
+     * siguiente. Igual que en un movimiento (MovementServiceImpl.validarOrigen):
+     * una categoria de gasto que yo vea, distinta de la del programado. Y solo
+     * para un PAGO: un ahorro no se paga con un ahorro, un descuento de nomina
+     * sale del sueldo y una bolsa no genera pendientes.
+     */
+    private String origenInvalido(Long pedido, Long categoria, ScheduledKind clase) {
+        if (pedido == null || pedido == 0L) return null;
+        if (clase != ScheduledKind.PAYMENT) return "Solo un pago se puede pagar con un ahorro";
+        if (pedido.equals(categoria)) return "El ahorro no se paga con el mismo ahorro";
+        boolean ahorroValido = categoryRepository.findByIdAndActiveTrue(pedido)
+                .filter(acceso::puedeVerCategoria)
+                .filter(c -> c.getType() == com.ohchurus.budget.enums.CategoryType.EXPENSE)
+                .isPresent();
+        if (!ahorroValido) return "No encuentro ese ahorro";
+        boolean esGasto = categoryRepository.findByIdAndActiveTrue(categoria)
+                .filter(c -> c.getType() == com.ohchurus.budget.enums.CategoryType.EXPENSE)
+                .isPresent();
+        return esGasto ? null : "Un ingreso no se paga con un ahorro";
+    }
+
+    private static Long origen(Long pedido) {
+        return pedido == null || pedido == 0L ? null : pedido;
+    }
+
     @Override
     public ResultDTO saveAndUpdate(ScheduledMovementSaveDTO dto) {
         /* Un credito de 0 cuotas termina antes de empezar: no genera nada y
@@ -162,6 +189,11 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
             return new ResultDTO(false, pagadorInvalido, 400);
         }
 
+        String origenInvalido = origenInvalido(dto.getFundedFromCategoryId(), dto.getCategoryId(), ScheduledKind.de(dto.getKind()));
+        if (origenInvalido != null) {
+            return new ResultDTO(false, origenInvalido, 400);
+        }
+
         LocalDate endDate = calculateEndDate(dto.getStartDate(), dto.getDurationMonths());
 
         /* El dueno de lo que se crea es QUIEN LO CREA, no lo que diga el
@@ -185,6 +217,7 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
                 .payerUserId(dto.getPayerUserId())
                 .kind(ScheduledKind.de(dto.getKind()))
                 .notes(dto.getNotes() != null && !dto.getNotes().isBlank() ? dto.getNotes().trim() : null)
+                .fundedFromCategoryId(origen(dto.getFundedFromCategoryId()))
                 .active(true)
                 .build();
 
@@ -249,6 +282,17 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
         if (dto.getNotes() != null) {
             scheduled.setNotes(dto.getNotes().isBlank() ? null : dto.getNotes().trim());
         }
+        Long origenAntes = scheduled.getFundedFromCategoryId();
+        if (dto.getFundedFromCategoryId() != null) {
+            scheduled.setFundedFromCategoryId(origen(dto.getFundedFromCategoryId()));
+        }
+        /* Con la clase o la categoria nuevas, el ahorro de siempre puede dejar
+           de valer (paso a ser un ahorro, o se movio a la categoria del ahorro). */
+        String origenInvalido = origenInvalido(scheduled.getFundedFromCategoryId(), scheduled.getCategoryId(),
+                ScheduledKind.de(scheduled.getKind()));
+        if (origenInvalido != null) {
+            return new ResultDTO(false, origenInvalido, 400);
+        }
 
         /* Con la categoria nueva el responsable de siempre puede dejar de ser
            valido (la categoria paso a privada y lo paga la pareja). */
@@ -263,6 +307,14 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
         ScheduledMovement saved = scheduledMovementRepository.save(scheduled);
         realinearOcurrencias(saved, !calendarioAntes.equals(firmaDelCalendario(saved)),
                 dto.getBudgetStartDay() != null ? dto.getBudgetStartDay() : 1, antes);
+        /* El ahorro con el que se paga pasa a los pendientes sin confirmar; lo
+           ya pagado se queda como se pago. */
+        if (!Objects.equals(origenAntes, saved.getFundedFromCategoryId())) {
+            for (Movement m : movementRepository.findByScheduledMovementIdAndConfirmedFalseAndActiveTrue(saved.getId())) {
+                m.setFundedFromCategoryId(saved.getFundedFromCategoryId());
+                movementRepository.save(m);
+            }
+        }
         log.info("Scheduled movement updated: id={}", saved.getId());
         return new ResultDTO(scheduledMovementMapper.toResultDTO(saved));
     }
@@ -764,6 +816,7 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
                 .amount(programado.getAmount() != null ? programado.getAmount() : BigDecimal.ZERO)
                 .description(programado.getName())
                 .scheduledMovementId(programado.getId())
+                .fundedFromCategoryId(programado.getFundedFromCategoryId())
                 .periodStart(ocurrencia.clave())
                 .confirmed(false)
                 .active(true)

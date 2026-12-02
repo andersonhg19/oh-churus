@@ -15,6 +15,8 @@ import { categoryService } from '../../services/categoryService';
 import { validateRequired, validateAmount, validateDate, validateCategory, validateDayOfMonth, validateDuration, validateAll } from '../../utils/validators';
 import { ScheduledMovement, Frequency, Category, CategoryType, WeekendPolicy, ScheduledKind } from '../../types';
 import { householdService } from '../../services/householdService';
+import { useAhorros } from '../../hooks/useAhorros';
+import { conElAhorro } from '../../utils/medioDePago';
 import CirculoCategoria from '../../components/atoms/CirculoCategoria';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
@@ -117,6 +119,11 @@ const ScheduledFormScreen: React.FC<Props> = ({ navigation, route }) => {
   const [payer, setPayer] = useState<number | null>(
     existing?.effectivePayerUserId ?? existing?.payerUserId ?? (user?.userId ? Number(user.userId) : null));
   const [notes, setNotes] = useState(existing?.notes || '');
+  /* Ola 7.9: con que se paga. Un pago puede salir de un ahorro (lo que se
+     aparto el mes anterior para la cuota): no baja lo libre del mes. */
+  const [delAhorro, setDelAhorro] = useState<string | null>(
+    existing?.fundedFromCategoryId ? String(existing.fundedFromCategoryId) : null);
+  const ahorros = useAhorros();
   const [miembros, setMiembros] = useState<Array<{ userId: number; displayName?: string }>>([]);
 
   /* Quien paga solo tiene sentido si hay hogar. Si no carga, el selector no
@@ -133,6 +140,10 @@ const ScheduledFormScreen: React.FC<Props> = ({ navigation, route }) => {
   /* Una categoria privada solo la paga su dueno: el backend lo exige, y aqui
      se evita ofrecer lo que va a rechazar. */
   const esPrivada = !!selectedCategory && !(selectedCategory as any).householdId && !(selectedCategory as any).shared;
+  /* Solo un pago de gasto puede salir de un ahorro, y no del suyo propio. */
+  const ahorrosElegibles = ahorros.filter((x) => x.id !== String(selectedCategory?.id));
+  const puedePagarseConAhorro = movementType === 'EXPENSE' && kind === 'PAYMENT' && ahorrosElegibles.length > 0;
+  const pagaConAhorro = puedePagarseConAhorro && !!delAhorro && ahorrosElegibles.some((x) => x.id === delAhorro);
   const nombreDe = (id: number) =>
     miembros.find((m) => m.userId === id)?.displayName || (String(id) === String(user?.userId) ? 'Yo' : `Persona ${id}`);
   const meses = durationMonths ? parseInt(durationMonths, 10) : 0;
@@ -226,6 +237,8 @@ const ScheduledFormScreen: React.FC<Props> = ({ navigation, route }) => {
         kind,
         notes: notes.trim(),
         ...(payer !== null && miembros.length > 1 && !esPrivada && { payerUserId: payer }),
+        /* Al editar, 0 = quitar el ahorro; al crear, sin ahorro no se manda. */
+        fundedFromCategoryId: pagaConAhorro ? Number(delAhorro) : (isEdit ? 0 : undefined),
       };
       const res = await scheduledService.save(data);
       if (res.correct) {
@@ -237,7 +250,7 @@ const ScheduledFormScreen: React.FC<Props> = ({ navigation, route }) => {
       showToast('error', 'Error', err.message || 'No se pudo guardar');
     }
   }, [name, selectedCategory, amount, frequency, startDate, durationMonths, dayOfMonth,
-      weekOfMonth, dayOfWeek, weekendPolicy, kind, notes, payer, miembros, esPrivada,
+      weekOfMonth, dayOfWeek, weekendPolicy, kind, notes, payer, miembros, esPrivada, pagaConAhorro, delAhorro,
       isEdit, existing, user, navigation, showToast]);
 
   const { ejecutando: guardando, ejecutar: handleSave } = useAccionUnica(guardarProgramado);
@@ -355,6 +368,37 @@ const ScheduledFormScreen: React.FC<Props> = ({ navigation, route }) => {
           <AppText variant="caption" color={colors.textSecondary} style={styles.ayuda}>
             {CLASES.find((c) => c.valor === kind)?.ayuda}
           </AppText>
+        </>
+      )}
+
+      {puedePagarseConAhorro && (
+        <>
+          <AppText variant="label" style={styles.freqLabel}>¿Con qué se paga?</AppText>
+          <View style={styles.freqGrid}>
+            {[{ id: null as string | null, texto: 'Fondos del mes' },
+              ...ahorrosElegibles.map((a) => ({ id: a.id as string | null, texto: (t => t.charAt(0).toUpperCase() + t.slice(1))(conElAhorro(a.nombre)) }))]
+              .map((o) => {
+                const elegido = (delAhorro ?? null) === o.id || (o.id === null && !pagaConAhorro);
+                return (
+                  <TouchableOpacity
+                    key={o.id ?? 'mes'}
+                    testID={`fuente-${o.id ?? 'mes'}`}
+                    style={[styles.freqBtn, { backgroundColor: elegido ? colors.secondary : colors.surface, borderColor: colors.border }]}
+                    onPress={() => setDelAhorro(o.id)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: elegido }}
+                    accessibilityLabel={`Se paga ${o.id ? o.texto.toLowerCase() : 'con los fondos del mes'}`}
+                  >
+                    <AppText variant="caption" color={elegido ? '#FFFFFF' : colors.text}>{o.texto}</AppText>
+                  </TouchableOpacity>
+                );
+              })}
+          </View>
+          {pagaConAhorro && (
+            <AppText variant="caption" color={colors.textSecondary} style={styles.ayuda}>
+              Se paga con lo que ya apartaste: baja el ahorro, no lo libre del mes.
+            </AppText>
+          )}
         </>
       )}
 

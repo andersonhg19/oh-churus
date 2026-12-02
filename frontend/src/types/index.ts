@@ -283,6 +283,8 @@ export interface ScheduledMovement {
   payerUserId?: number;
   kind?: ScheduledKind;
   notes?: string;
+  /** Ola 7.9: el ahorro con el que se paga (nulo = con los fondos del mes). */
+  fundedFromCategoryId?: number | null;
   effectivePayerUserId?: number;
   payerName?: string;
   remainingOccurrences?: number;

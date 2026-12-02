@@ -280,6 +280,15 @@ public class EstadoDelPeriodoService {
                 if (c == null) continue;
                 if (l.clase() == ScheduledKind.SAVING) c.ahorro = true;
                 else if (l.clase() != ScheduledKind.PROVISION) c.pagoOFactura = true;
+                /* Ola 7.9: lo que se paga con un ahorro (la cuota que Samy
+                   aparto el mes anterior) no sale de lo del mes: ni es
+                   presupuesto del mes, ni "por pagar", ni baja lo libre. Su
+                   pago real lo cuenta el bloque de movimientos como pagado con
+                   el ahorro. */
+                if (l.p().getFundedFromCategoryId() != null) {
+                    if (detalle) c.elementos.add(elemento(f));
+                    continue;
+                }
                 /* Lo planeado no cambia al liberar: el cierre tiene que poder
                    decir "se queria ahorrar 3.000.000". */
                 c.planDeLineas = c.planDeLineas.add(f.planeado());

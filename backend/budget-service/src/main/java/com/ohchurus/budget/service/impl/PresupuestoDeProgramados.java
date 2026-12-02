@@ -61,6 +61,8 @@ public class PresupuestoDeProgramados {
             Category c = cache.computeIfAbsent(p.getCategoryId(),
                     id -> categorias.findByIdAndActiveTrue(id).orElse(null));
             if (c == null || c.getType() == CategoryType.INCOME) continue;
+            /* Lo que se paga con un ahorro no es presupuesto del mes (ola 7.9). */
+            if (p.getFundedFromCategoryId() != null) continue;
             BigDecimal monto = p.getAmount() != null ? p.getAmount() : BigDecimal.ZERO;
             long veces = Boolean.TRUE.equals(p.getActive()) ? fechasDelPlan(p, ini, fin) : pagosConfirmados(p, ini, fin);
             if (veces == 0) continue;

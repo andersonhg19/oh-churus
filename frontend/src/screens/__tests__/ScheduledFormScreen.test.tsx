@@ -23,6 +23,8 @@ jest.mock('../../services/categoryService', () => ({
   },
 }));
 
+jest.mock('../../hooks/useAhorros', () => ({ useAhorros: () => [{ id: '9', nombre: 'Ahorro credito' }] }));
+
 jest.spyOn(Alert, 'alert');
 
 const mockNavigation = { navigate: jest.fn(), goBack: jest.fn() } as any;
@@ -195,5 +197,55 @@ describe('ScheduledFormScreen', () => {
     fireEvent.press(getByText('Semanal'));
     // Should not crash, frequency is now WEEKLY
     expect(getByText('Semanal')).toBeTruthy();
+  });
+
+  it('un pago se puede pagar con un ahorro y se manda al guardar (ola 7.9)', async () => {
+    const route = { params: {} } as any;
+    const { getByText, getByPlaceholderText, getByTestId } = render(
+      <ScheduledFormScreen navigation={mockNavigation} route={route} />,
+      { wrapper: Wrapper },
+    );
+    await waitFor(() => expect(getByText(/Seleccionar categoría/)).toBeTruthy());
+    fireEvent.changeText(getByPlaceholderText('Nombre del movimiento'), 'Credito');
+    fireEvent.press(getByText(/Seleccionar categoría/));
+    fireEvent.press(getByText(/Arriendo/));
+    fireEvent.changeText(getByPlaceholderText('Ej: 1.500.000'), '1000000');
+    expect(getByText('¿Con qué se paga?')).toBeTruthy();
+    fireEvent.press(getByTestId('fuente-9'));
+    expect(getByText(/baja el ahorro, no lo libre/)).toBeTruthy();
+    fireEvent.press(getByText('Guardar'));
+    await waitFor(() => expect(scheduledService.save).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Credito', fundedFromCategoryId: 9 }),
+    ));
+  });
+
+  it('al editar, volver a "Fondos del mes" quita el ahorro', async () => {
+    const scheduled = {
+      id: 's1', userId: '1', categoryId: 'c2', categoryType: 'EXPENSE' as const,
+      name: 'Credito', amount: 1000000, frequency: 'MONTHLY' as const,
+      startDate: '2026-12-01', kind: 'PAYMENT' as const, fundedFromCategoryId: 9,
+    };
+    const route = { params: { scheduled } } as any;
+    const { getByText, getByTestId } = render(
+      <ScheduledFormScreen navigation={mockNavigation} route={route} />,
+      { wrapper: Wrapper },
+    );
+    await waitFor(() => expect(getByTestId('fuente-9').props.accessibilityState.selected).toBe(true));
+    fireEvent.press(getByTestId('fuente-mes'));
+    fireEvent.press(getByText('Actualizar'));
+    await waitFor(() => expect(scheduledService.save).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 's1', fundedFromCategoryId: 0 }),
+    ));
+  });
+
+  it('un ahorro o un ingreso no ofrecen pagarse con un ahorro', async () => {
+    const route = { params: {} } as any;
+    const { getByText, queryByText, getByTestId } = render(
+      <ScheduledFormScreen navigation={mockNavigation} route={route} />,
+      { wrapper: Wrapper },
+    );
+    await waitFor(() => expect(getByText('¿Con qué se paga?')).toBeTruthy());
+    fireEvent.press(getByTestId('clase-SAVING'));
+    expect(queryByText('¿Con qué se paga?')).toBeNull();
   });
 });

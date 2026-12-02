@@ -88,6 +88,13 @@ public class ScheduledMovement {
     @Column(length = 255)
     private String notes;
 
+    /**
+     * Ola 7.9: el ahorro con el que se paga (fondo de pago). Sus pendientes
+     * nacen "Pagado con" ese ahorro: no bajan lo libre del mes, bajan el ahorro.
+     * Nulo = se paga con lo del mes, como siempre.
+     */
+    private Long fundedFromCategoryId;
+
     @Column(nullable = false)
     @Builder.Default
     private Boolean active = true;

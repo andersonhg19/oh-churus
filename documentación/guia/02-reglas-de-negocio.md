@@ -253,6 +253,7 @@ presupuesto lo planeado en sus programados del periodo (`planDeLineas`, §10).
 | `payerUserId` | Quién paga. Nulo ⇒ quien lo creó (`pagadorDe`). Debe ser del hogar; en categoría privada solo puede ser su dueño (`pagadorInvalido`). |
 | `kind` | `PAYMENT` (defecto, nulo = PAYMENT), `DEDUCTION`, `SAVING`, `PROVISION` (`BS/enums/ScheduledKind.java`, `MIG/comun/V10__...sql`). |
 | `notes` | Supuestos sin confirmar. En edición, nulo = no tocar; texto vacío = borrar. |
+| `fundedFromCategoryId` | **Ola 7.9, fondo de pago:** el ahorro con el que se paga (V21). Solo en un `PAYMENT` de gasto, con un ahorro visible distinto de su categoría. Sus pendientes nacen "Pagado con" ese ahorro y, al cambiarlo, se propaga a los sin confirmar. En el estado y en la quincena **no cuenta** como presupuesto, "por pagar" ni gasto del mes (`fromSavingsItems`); su pago real cuenta como retiro del ahorro. En edición, nulo = no tocar; 0 = quitarlo. Caso real: Samy aparta en las quincenas del mes N y paga la cuota del crédito el 1 del mes N+1. |
 
 ### 5.2 Las cuatro clases (`kind`)
 

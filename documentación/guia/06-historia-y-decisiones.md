@@ -78,6 +78,8 @@ Exportar a Excel se queda.
   quitó el texto de ayuda).
 - **7.5** — lo pagado con el ahorro no cuenta como gasto del sueldo en el
   centro de la dona ni en el total de Movimientos.
+- **7.9** — un programado se puede pagar con un ahorro (fondo de pago): la
+  cuota que se apartó el mes anterior no vuelve a bajar lo libre.
 - **7.8** — el mes arranca solo: al abrir el Inicio (una vez al día) se crean
   los pagos programados del mes y, si falta, se copia el presupuesto anterior
   ajustado a los programados (lo que terminó sale, lo nuevo entra). Motivo: el

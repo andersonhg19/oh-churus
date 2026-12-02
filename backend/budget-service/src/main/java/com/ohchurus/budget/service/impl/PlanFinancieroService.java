@@ -256,10 +256,13 @@ public class PlanFinancieroService {
     /** El plan de una ventana de fechas: lo que entra, lo que sale y lo que queda. */
     private Map<String, Object> ventana(Long yo, List<Linea> mias, LocalDate inicio, LocalDate fin, LocalDate hoy) {
         List<Fecha> ingresos = new ArrayList<>(), descuentos = new ArrayList<>(), pagos = new ArrayList<>(),
-                ahorro = new ArrayList<>(), provisiones = new ArrayList<>();
+                ahorro = new ArrayList<>(), provisiones = new ArrayList<>(), delAhorro = new ArrayList<>();
         for (Linea l : mias) {
             for (Fecha f : fechas(l, inicio, fin, hoy)) {
                 if (l.ingreso()) ingresos.add(f);
+                /* Ola 7.9: lo que se paga con un ahorro ya salio de la quincena
+                   en que se aparto; no vuelve a salir de esta. */
+                else if (l.p().getFundedFromCategoryId() != null) delAhorro.add(f);
                 else switch (l.clase()) {
                     case DEDUCTION -> descuentos.add(f);
                     case SAVING -> ahorro.add(f);
@@ -269,7 +272,7 @@ public class PlanFinancieroService {
             }
         }
         Comparator<Fecha> porFecha = Comparator.comparing(Fecha::fecha).thenComparing(f -> f.l().p().getName());
-        List.of(ingresos, descuentos, pagos, ahorro, provisiones).forEach(x -> x.sort(porFecha));
+        List.of(ingresos, descuentos, pagos, ahorro, provisiones, delAhorro).forEach(x -> x.sort(porFecha));
 
         BigDecimal bruto = suma(ingresos);
         BigDecimal desc = suma(descuentos);
@@ -349,6 +352,9 @@ public class PlanFinancieroService {
         v.put("paymentItems", pagos.stream().map(this::aMapa).collect(Collectors.toList()));
         v.put("savingItems", ahorro.stream().map(this::aMapa).collect(Collectors.toList()));
         v.put("provisionItems", provisiones.stream().map(this::aMapa).collect(Collectors.toList()));
+        /* Ola 7.9: lo que se paga con un ahorro se ve, pero no resta de lo que queda. */
+        v.put("fromSavings", suma(delAhorro));
+        v.put("fromSavingsItems", delAhorro.stream().map(this::aMapa).collect(Collectors.toList()));
         return v;
     }
 

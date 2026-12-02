@@ -344,4 +344,42 @@ class ElPlanDeLaQuincenaTest {
         assertThat(asignaciones.findAll().stream().anyMatch(a -> Boolean.TRUE.equals(a.getActive())
                 && dic.equals(a.getPeriodStart()) && mercado.equals(a.getCategoryId()))).isTrue();
     }
+
+    @Test
+    @DisplayName("la cuota que se paga con lo apartado el mes anterior no baja lo libre otra vez")
+    void unPagoConElAhorroNoBajaLoLibre() throws Exception {
+        Long hogar = categorias.findById(deuda).orElseThrow().getHouseholdId();
+        Long apartado = cat("Ahorro Samy", CategoryType.EXPENSE, hogar);
+        programar(SAMY, "Aparta para el credito", apartado, "1000000", 15, "SAVING", null, null);
+        String dic = "{\"budgetStartDay\":1,\"referenceDate\":\"2026-12-10\",\"scope\":\"PERSONA\",\"personUserId\":" + SAMY + "}";
+        JsonNode antes = pedir(SAMY, "/v1/estado/periodo", dic).path("object").path("totals");
+
+        String credito = "\"name\":\"Credito\",\"categoryId\":" + deuda + ",\"amount\":1000000,\"frequency\":\"MONTHLY\""
+                + ",\"startDate\":\"2026-12-01\",\"dayOfMonth\":1,\"durationMonths\":15";
+        JsonNode r = pedir(SAMY, "/v1/scheduled/save", "{" + credito + ",\"fundedFromCategoryId\":" + apartado + "}");
+        assertThat(r.path("correct").asBoolean()).as(r.toString()).isTrue();
+        Long id = r.path("object").path("id").asLong();
+        assertThat(r.path("object").path("fundedFromCategoryId").asLong()).isEqualTo(apartado);
+
+        JsonNode despues = pedir(SAMY, "/v1/estado/periodo", dic).path("object").path("totals");
+        assertThat(num(despues.path("toPay"))).as("no queda por pagar con lo del mes").isEqualByComparingTo(num(antes.path("toPay")));
+        assertThat(num(despues.path("freeToSpend"))).as("lo libre no cambia").isEqualByComparingTo(num(antes.path("freeToSpend")));
+
+        // El pendiente sin confirmar sigue al programado: quitar y volver a poner el ahorro.
+        Long pendiente = movimientos.save(com.ohchurus.budget.entity.Movement.builder().userId(SAMY).categoryId(deuda)
+                .amount(new BigDecimal("1000000")).date(java.time.LocalDate.of(2026, 12, 1))
+                .periodStart(java.time.LocalDate.of(2026, 12, 1)).scheduledMovementId(id)
+                .fundedFromCategoryId(apartado).confirmed(false).active(true).build()).getId();
+        assertThat(pedir(SAMY, "/v1/scheduled/save", "{\"id\":" + id + "," + credito + ",\"fundedFromCategoryId\":0}")
+                .path("correct").asBoolean()).isTrue();
+        assertThat(movimientos.findById(pendiente).orElseThrow().getFundedFromCategoryId()).isNull();
+        pedir(SAMY, "/v1/scheduled/save", "{\"id\":" + id + "," + credito + ",\"fundedFromCategoryId\":" + apartado + "}");
+        assertThat(movimientos.findById(pendiente).orElseThrow().getFundedFromCategoryId()).isEqualTo(apartado);
+
+        // Solo un pago, y no con su misma categoria.
+        assertThat(pedir(SAMY, "/v1/scheduled/save", "{" + credito.replace("Credito", "Otro") + ",\"kind\":\"SAVING\",\"fundedFromCategoryId\":" + apartado + "}")
+                .path("correct").asBoolean()).isFalse();
+        assertThat(pedir(SAMY, "/v1/scheduled/save", "{" + credito.replace("Credito", "Otro") + ",\"fundedFromCategoryId\":" + deuda + "}")
+                .path("correct").asBoolean()).isFalse();
+    }
 }

@@ -598,6 +598,10 @@
             ],
             "type" : "string"
           },
+          "fundedFromCategoryId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "id" : {
             "format" : "int64",
             "type" : "integer"

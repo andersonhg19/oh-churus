@@ -48,7 +48,18 @@ cd frontend && npx tsc --noEmit && npx jest
 Referencia a la ola 7.5: backend con 586 pruebas en verde y 1 omitida;
 frontend con 67 suites y 517 pruebas.
 
+> **En el PC de producción, nunca corras `npx jest` a pelo.** Sin
+> `EXPO_PUBLIC_API_URL`, las pruebas que no simulan la red llaman a la URL por
+> defecto, `http://localhost:8820`, que ahí es el gateway **real**. Allá se
+> corre con la URL apuntando a un puerto muerto (p. ej.
+> `EXPO_PUBLIC_API_URL=http://127.0.0.1:1`); `src/services/__tests__/api.test.ts`
+> falla entonces 1 prueba (la que verifica la URL por defecto), y es esperado.
+
 Sobre las pruebas:
+- **Saltos de línea:** git en Windows (`core.autocrlf`) deja las specs de
+  `documentación/api/` con CRLF; `LaSpecPublicadaEstaAlDiaTest` compara sin
+  ellos. Si regeneras la spec en Windows, devuélvela a CRLF antes de commitear
+  para que el diff solo muestre lo que cambió.
 
 - **Las pruebas de Testcontainers se saltan solas si Docker no está
   corriendo.** Un "verde" sin Docker no garantiza que se ejecutaron. Confírmalo

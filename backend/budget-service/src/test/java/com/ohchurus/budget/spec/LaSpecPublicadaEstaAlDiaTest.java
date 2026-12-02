@@ -83,7 +83,9 @@ class LaSpecPublicadaEstaAlDiaTest {
         assertThat(fichero)
                 .as("no existe " + PUBLICADA + ". Generala con -Dactualizar.spec=true")
                 .exists();
-        assertThat(Files.readString(fichero, StandardCharsets.UTF_8))
+        /* Saltos de linea fuera: git en Windows (core.autocrlf) deja el fichero con
+           CRLF y springdoc lo genera con LF. Lo que se compara es la API, no eso. */
+        assertThat(sinRetornos(Files.readString(fichero, StandardCharsets.UTF_8)))
                 .as("""
                         La spec commiteada ya no describe la API.
 
@@ -93,7 +95,7 @@ class LaSpecPublicadaEstaAlDiaTest {
 
                           Si el diff trae endpoints que no esperabas, el problema no es la
                           spec: es que se cambio la API sin querer.""")
-                .isEqualTo(generada);
+                .isEqualTo(sinRetornos(generada));
     }
 
     @Test
@@ -194,5 +196,9 @@ class LaSpecPublicadaEstaAlDiaTest {
             }
         }
         throw new IllegalStateException("No encuentro la raiz del repositorio desde " + actual);
+    }
+
+    private static String sinRetornos(String texto) {
+        return texto.replace("\r\n", "\n");
     }
 }

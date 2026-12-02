@@ -38,6 +38,9 @@
       },
       "AsignacionPeriodoDTO" : {
         "properties" : {
+          "automatic" : {
+            "type" : "boolean"
+          },
           "budgetStartDay" : {
             "format" : "int32",
             "maximum" : 31,

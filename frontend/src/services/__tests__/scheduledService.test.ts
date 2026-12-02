@@ -27,6 +27,7 @@ describe('scheduledService', () => {
     mockPost.mockResolvedValueOnce({ data: { correct: true } });
     await scheduledService.delete('1');
     expect(mockPost).toHaveBeenCalledWith('/BUDGET-SERVICE/oh-churus/v1/scheduled/delete/1');
+    mockPost.mockResolvedValueOnce({ data: { correct: true } });
     await scheduledService.delete('2', 28);
     expect(mockPost).toHaveBeenCalledWith('/BUDGET-SERVICE/oh-churus/v1/scheduled/delete/2', undefined, { params: { budgetStartDay: 28 } });
   });

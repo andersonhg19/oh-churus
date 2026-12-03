@@ -161,6 +161,8 @@ const InicioScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   /* Lo pagado con el ahorro (la reparacion del carro) es gasto del carro y
      sale en su porcion, pero no salio del sueldo: no va en el rojo del centro. */
   const gastosDelMes = Math.max(0, (t?.spent || 0) - (t?.fromSavings || 0));
+  const libre = t?.freeToSpend || 0;
+  const enCuenta = typeof t?.inAccount === 'number' ? t.inAccount : undefined;
   /* "Por pagar" es la MISMA cifra que "Libre para gastar" descuenta (toPay):
      antes salia de la lista de pendientes y no cuadraba con lo libre, porque
      toPay tambien cuenta lo programado que aun no se ha generado. */
@@ -274,13 +276,35 @@ const InicioScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 
       <TouchableOpacity ref={zonaSaldo} style={[styles.saldo, { backgroundColor: colors.surfaceLight }]} onPress={() => navigation.navigate('Movimientos')}
         accessibilityRole="button"
-        accessibilityLabel={`Libre para gastar ${formatCurrency(t?.freeToSpend || 0)}. Ver todos los movimientos`}>
-        <View style={{ flex: 1 }}>
-          <AppText variant="caption" color={colors.textSecondary}>Libre para gastar · ver movimientos</AppText>
-          <AppText variant="subtitle" style={{ fontWeight: '800', color: (t?.freeToSpend || 0) >= 0 ? colors.income : colors.expense }}>
-            {formatCurrency(t?.freeToSpend || 0)}
-          </AppText>
-        </View>
+        accessibilityLabel={enCuenta !== undefined
+          ? `En tu cuenta ${formatCurrency(enCuenta)}; después de pagar todo ${formatCurrency(libre)}. Ver todos los movimientos`
+          : `Libre para gastar ${formatCurrency(libre)}. Ver todos los movimientos`}>
+        {/* Ola 7.12: arriba lo que deberia haber en el banco hoy (para
+            compararlo con el saldo real); abajo, chico, lo que queda despues
+            de pagar todo (pendientes y plata por separar incluidos). */}
+        {enCuenta !== undefined ? (
+          <View style={{ flex: 1 }}>
+            <AppText variant="caption" color={colors.textSecondary}>En tu cuenta · ver movimientos</AppText>
+            <AppText testID="en-tu-cuenta" variant="subtitle"
+              style={{ fontWeight: '800', color: enCuenta >= 0 ? colors.income : colors.expense }}>
+              {formatCurrency(enCuenta)}
+            </AppText>
+            <AppText variant="caption" color={colors.textSecondary}>
+              {'Después de pagar todo  '}
+              <AppText testID="despues-de-pagar" variant="caption"
+                style={{ fontWeight: '700', color: libre >= 0 ? colors.income : colors.expense }}>
+                {formatCurrency(libre)}
+              </AppText>
+            </AppText>
+          </View>
+        ) : (
+          <View style={{ flex: 1 }}>
+            <AppText variant="caption" color={colors.textSecondary}>Libre para gastar · ver movimientos</AppText>
+            <AppText variant="subtitle" style={{ fontWeight: '800', color: libre >= 0 ? colors.income : colors.expense }}>
+              {formatCurrency(libre)}
+            </AppText>
+          </View>
+        )}
         <Icono nombre="list" color={colors.textSecondary} />
         <Icono nombre="right" color={colors.textSecondary} tamano={18} />
       </TouchableOpacity>

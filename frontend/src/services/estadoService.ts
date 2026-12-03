@@ -86,6 +86,11 @@ export interface TotalesDelPeriodo {
   freeToSpend: number;
   /** Lo mismo, con lo que ya llego. */
   freeNow: number;
+  /** Lo que deberia haber en el banco hoy: lo que llego - lo que salio (sin
+   *  compras con tarjeta ni lo pagado con el ahorro) - lo pagado a tarjetas. */
+  inAccount?: number;
+  /** Lo pagado a las tarjetas en el periodo. */
+  paidToCards?: number;
   executionPct: number;
 }
 

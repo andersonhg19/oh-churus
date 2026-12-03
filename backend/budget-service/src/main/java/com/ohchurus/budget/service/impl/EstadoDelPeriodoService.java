@@ -7,6 +7,7 @@ import com.ohchurus.budget.entity.Movement;
 import com.ohchurus.budget.enums.CategoryType;
 import com.ohchurus.budget.enums.ScheduledKind;
 import com.ohchurus.budget.repository.BudgetAllocationRepository;
+import com.ohchurus.budget.repository.CardPaymentRepository;
 import com.ohchurus.budget.repository.CategoryRepository;
 import com.ohchurus.budget.repository.MovementRepository;
 import com.ohchurus.budget.service.impl.PlanFinancieroService.Fecha;
@@ -67,15 +68,17 @@ public class EstadoDelPeriodoService {
     private final CategoryRepository categorias;
     private final BudgetAllocationRepository asignaciones;
     private final HouseholdServiceImpl hogares;
+    private final CardPaymentRepository pagosDeTarjeta;
 
     public EstadoDelPeriodoService(PlanFinancieroService plan, MovementRepository movimientos,
                                    CategoryRepository categorias, BudgetAllocationRepository asignaciones,
-                                   HouseholdServiceImpl hogares) {
+                                   HouseholdServiceImpl hogares, CardPaymentRepository pagosDeTarjeta) {
         this.plan = plan;
         this.movimientos = movimientos;
         this.categorias = categorias;
         this.asignaciones = asignaciones;
         this.hogares = hogares;
+        this.pagosDeTarjeta = pagosDeTarjeta;
     }
 
     /** HOGAR, o una persona del hogar. */
@@ -325,6 +328,10 @@ public class EstadoDelPeriodoService {
         BigDecimal ingresoRecibido = BigDecimal.ZERO;
         BigDecimal ingresoExtra = BigDecimal.ZERO;
         BigDecimal totDelAhorro = BigDecimal.ZERO;
+        /* Ola 7.12: lo que de verdad salio del banco. Una compra con tarjeta
+           no sale el dia que se compra (sale cuando se paga la tarjeta), y lo
+           pagado con el ahorro sale del ahorro, no de lo del mes. */
+        BigDecimal salioDelBanco = BigDecimal.ZERO;
         int pendientesCount = 0;
         for (Movement m : confirmados) {
             if (!Computables.suma(m)) continue;
@@ -360,6 +367,7 @@ public class EstadoDelPeriodoService {
                 }
                 continue;
             }
+            if (m.getCardId() == null && m.getFundedFromCategoryId() == null) salioDelBanco = salioDelBanco.add(v);
             Acum c = acum(porCat, cache, cat.getId());
             c.real = c.real.add(v);
             c.porPersona.computeIfAbsent(m.getUserId(), k -> ceros(2))[0] =
@@ -523,6 +531,14 @@ public class EstadoDelPeriodoService {
         BigDecimal resto = totReal.subtract(totDelAhorro).add(totAhorrado).add(porPagarDelPlan).add(totBolsaRestante);
         BigDecimal libre = ingresoEsperado.subtract(resto);
         BigDecimal libreHoy = ingresoRecibido.subtract(resto);
+        /* Ola 7.12: "en tu cuenta" = lo que llego - lo que salio del banco -
+           lo pagado a las tarjetas en el periodo. Sirve para compararlo con el
+           saldo real del banco; lo libre (despues de pagar todo) va aparte. */
+        java.util.Set<Long> quienes = alcance.hogar() ? hogares.companerosDeHogar(yo) : java.util.Set.of(alcance.persona());
+        BigDecimal aTarjetas = pagosDeTarjeta.findByUserIdInAndPaymentDateBetween(quienes, ini, fin).stream()
+                .map(p -> p.getAmount() != null ? p.getAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal enCuenta = ingresoRecibido.subtract(salioDelBanco).subtract(aTarjetas);
         Map<String, Object> t = new LinkedHashMap<>();
         t.put("incomeExpected", ingresoEsperado);
         t.put("incomeReceived", ingresoRecibido);
@@ -544,6 +560,8 @@ public class EstadoDelPeriodoService {
         t.put("savingsBalance", totSaldoAhorros);
         t.put("freeToSpend", libre);
         t.put("freeNow", libreHoy);
+        t.put("inAccount", enCuenta);
+        t.put("paidToCards", aTarjetas);
         t.put("executionPct", pct(totReal, totAsignado.subtract(totAhorroMeta)));
 
         Map<String, Object> cumplimiento = new LinkedHashMap<>();

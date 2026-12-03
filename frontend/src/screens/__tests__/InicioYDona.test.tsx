@@ -137,6 +137,22 @@ describe('Inicio al estilo Monefy', () => {
     expect(getByTestId('dona-ahorrado')).toBeTruthy();
   });
 
+  it('abajo, lo que hay en la cuenta y, chico, lo que queda después de pagar todo (ola 7.12)', async () => {
+    (estadoService.periodo as jest.Mock).mockResolvedValue({ correct: true,
+      object: estadoCon(normal.categories, { inAccount: 191471, freeToSpend: -177529 }) });
+    const { findByLabelText, getByTestId, getByText } = pintar();
+    expect(await findByLabelText(/^En tu cuenta .*191.471; después de pagar todo -.*177.529/)).toBeTruthy();
+    expect(getByText('En tu cuenta · ver movimientos')).toBeTruthy();
+    expect(String(getByTestId('en-tu-cuenta').props.children)).toMatch(/191.471/);
+    expect(String(getByTestId('despues-de-pagar').props.children)).toMatch(/-.*177.529/);
+  });
+
+  it('si el servidor aún no manda lo de la cuenta, se ve lo libre como antes', async () => {
+    const { findByLabelText, queryByTestId } = pintar();
+    expect(await findByLabelText(/^Libre para gastar .*2.000.000/)).toBeTruthy();
+    expect(queryByTestId('en-tu-cuenta')).toBeNull();
+  });
+
   it('sin ahorro en el mes, el centro no habla de ahorro', async () => {
     const { findByLabelText, queryByTestId } = pintar();
     await findByLabelText(/^Ingresos .*2.000.000, gastos/);

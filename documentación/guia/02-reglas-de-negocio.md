@@ -645,7 +645,15 @@ Lo que se pinta:
   Si hay `totals.saved > 0`, una tercera línea "X ahorrado" (ola 7.11): el ahorro no es gasto, pero tampoco está disponible.
 - **Porciones:** `categories[].actual` de las EXPENSE (las SAVING aparecen con 0).
 - **Por pagar:** `totals.toPay` (incluye previstos aún no generados; el número de pagos sale de la lista de pendientes).
-- **Libre para gastar:** `totals.freeToSpend`.
+- **Barra de abajo** (ola 7.12), en tres líneas:
+  - "En tu cuenta · ver movimientos" y, grande, `totals.inAccount`: lo que debería
+    haber en el banco hoy, para compararlo con el saldo real. Es lo que llegó menos
+    lo que salió del banco (gastos confirmados y lo pasado al ahorro, **sin** las
+    compras con tarjeta ni lo pagado con un ahorro) menos lo pagado a las tarjetas
+    en el periodo (`totals.paidToCards`). No resta lo que falta pagar ni la plata
+    por separar.
+  - "Después de pagar todo", chico: `totals.freeToSpend` (lo libre de siempre).
+  - Si el servidor no manda `inAccount`, se ve "Libre para gastar" como antes.
 - **Ahorros:** `totals.savingsBalance`.
 - **Deudas:** `FE/utils/deudas.ts` `deudasDelAlcance` (`totalOwed`, `monthlyInstallments`).
 

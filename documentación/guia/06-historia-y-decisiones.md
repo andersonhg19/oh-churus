@@ -78,6 +78,9 @@ Exportar a Excel se queda.
   quitó el texto de ayuda).
 - **7.5** — lo pagado con el ahorro no cuenta como gasto del sueldo en el
   centro de la dona ni en el total de Movimientos.
+- **7.12** — abajo en el Inicio se ve "En tu cuenta" (lo que debería haber en
+  el banco hoy) y, chico, "Después de pagar todo" (lo libre). Motivo: lo libre
+  resta lo pendiente y la plata por separar, y se confundía con el saldo real.
 - **7.11** — el centro de la dona muestra lo ahorrado del mes: no es gasto,
   pero tampoco estaba disponible y el margen se veía inflado.
 - **7.10** — el presupuesto del mes sigue a los programados que se crean,
@@ -268,6 +271,13 @@ falta. No las borres ni las reutilices sin preguntar.
       una asignación borrada ese periodo, y se ajusta a los programados para no
       arrastrar cuotas que ya terminaron. No es el "arrastre" retirado: no lleva
       saldos de un mes a otro, solo repite el plan.
+19. **"En tu cuenta" y "libre" son dos números distintos** (ola 7.12).
+    - *Por qué:* el usuario comparaba lo libre con su banco y no cuadraba: lo
+      libre ya descuenta lo que falta pagar y las bolsas.
+    - *Cómo:* "en tu cuenta" solo cuenta lo que salió del banco. Una compra con
+      tarjeta es gasto del mes al comprarla, pero sale del banco cuando se paga
+      la tarjeta ("Pagar tarjeta"). No son cuentas bancarias (siguen
+      retiradas): es un cálculo, no un saldo guardado.
 
 Además siguen vigentes las invariantes técnicas de las olas 1–4 (identidad del
 token, "no existe" en vez de "no puedes", Flyway con `validate`, guardarraíles de

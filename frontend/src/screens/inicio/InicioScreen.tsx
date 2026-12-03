@@ -219,10 +219,12 @@ const InicioScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           ingresos={t?.incomeReceived || 0}
           gastos={gastosDelMes}
           conAhorros={t?.fromSavings || 0}
+          ahorrado={t?.saved || 0}
           onCategoria={setElegida}
           onCentro={() => navigation.navigate('Presupuesto')}
           etiquetaCentro={`Ingresos ${formatCurrency(t?.incomeReceived || 0)}, gastos ${formatCurrency(gastosDelMes)}`
             + ` de ${formatCurrency(presupuestoDeGasto)} presupuestado`
+            + `${(t?.saved || 0) > 0 ? `, ahorrado ${formatCurrency(t?.saved || 0)}` : ''}`
             + `${(t?.fromSavings || 0) > 0 ? ` y ${formatCurrency(t?.fromSavings || 0)} pagados con ahorros` : ''}. Ver el presupuesto`}
           onMas={abrirLista}
           onCentroLargo={abrirLista}

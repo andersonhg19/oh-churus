@@ -94,6 +94,8 @@ interface Props {
   gastos: number;
   /** Lo pagado con el ahorro: esta en las porciones, pero no salio de lo del mes. */
   conAhorros?: number;
+  /** Ola 7.11: lo que se metio al ahorro este mes. No es gasto, pero tampoco esta disponible. */
+  ahorrado?: number;
   onCategoria: (c: CategoriaEnDona) => void;
   onCentro?: () => void;
   etiquetaCentro?: string;
@@ -115,7 +117,7 @@ const rad = (g: number) => ((g - 90) * Math.PI) / 180;
  * categorias sin gasto se ven apagadas, pero se pueden tocar igual.
  */
 const DonaDeCategorias: React.FC<Props> = ({
-  categorias, ingresos, gastos, conAhorros = 0, onCategoria, onCentro, etiquetaCentro, onMas, onCentroLargo, onAnterior, onSiguiente,
+  categorias, ingresos, gastos, conAhorros = 0, ahorrado = 0, onCategoria, onCentro, etiquetaCentro, onMas, onCentroLargo, onAnterior, onSiguiente,
 }) => {
   const { colors } = useTheme();
   const presionLarga = useRef(false);
@@ -208,7 +210,16 @@ const DonaDeCategorias: React.FC<Props> = ({
         <AppText style={{ color: colors.expense, fontWeight: '800', fontSize: tamano }} numberOfLines={1}>
           {corta ? formatCompacto(gastos) : gas}
         </AppText>
-        <AppText variant="caption" color={colors.textSecondary}>ingresos · gastos</AppText>
+        {/* Lo ahorrado no es gasto, pero tampoco esta disponible: sin esta
+            linea, 8,6 M de ingresos contra 4 M de gastos parecian 4,6 M
+            libres cuando 3 M ya estaban en el ahorro (ola 7.11). */}
+        {ahorrado > 0 && (
+          <AppText style={{ color: colors.primary, fontWeight: '700', fontSize: Math.max(12, tamano * 0.7) }} numberOfLines={1}
+            testID="dona-ahorrado">
+            {formatCompacto(ahorrado)} ahorrado
+          </AppText>
+        )}
+        <AppText variant="caption" color={colors.textSecondary}>{ahorrado > 0 ? 'ingresos · gastos · ahorro' : 'ingresos · gastos'}</AppText>
         {conAhorros > 0 && (
           <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>{`+ ${formatCompacto(conAhorros)} con ahorros`}</AppText>
         )}

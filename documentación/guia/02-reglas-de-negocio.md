@@ -642,6 +642,7 @@ y `compliance` (facturas pagadas/vencidas, categorías dentro/excedidas, metas).
 
 Lo que se pinta:
 - **Centro de la dona:** ingresos = `totals.incomeReceived`; gastos = `max(0, spent − fromSavings)`; presupuesto = `budgeted − savingsGoal`.
+  Si hay `totals.saved > 0`, una tercera línea "X ahorrado" (ola 7.11): el ahorro no es gasto, pero tampoco está disponible.
 - **Porciones:** `categories[].actual` de las EXPENSE (las SAVING aparecen con 0).
 - **Por pagar:** `totals.toPay` (incluye previstos aún no generados; el número de pagos sale de la lista de pendientes).
 - **Libre para gastar:** `totals.freeToSpend`.

@@ -130,6 +130,19 @@ describe('Inicio al estilo Monefy', () => {
     expect(getByLabelText(/^Ingresos .*2.000.000, gastos .*1.000.000 de .*3.000.000 presupuestado/)).toBeTruthy();
   });
 
+  it('lo ahorrado sale en el centro: no es gasto, pero tampoco está disponible (ola 7.11)', async () => {
+    (estadoService.periodo as jest.Mock).mockResolvedValue({ correct: true, object: estadoCon(normal.categories, { saved: 3000000 }) });
+    const { findByLabelText, getByTestId } = pintar();
+    expect(await findByLabelText(/presupuestado, ahorrado .*3.000.000/)).toBeTruthy();
+    expect(getByTestId('dona-ahorrado')).toBeTruthy();
+  });
+
+  it('sin ahorro en el mes, el centro no habla de ahorro', async () => {
+    const { findByLabelText, queryByTestId } = pintar();
+    await findByLabelText(/^Ingresos .*2.000.000, gastos/);
+    expect(queryByTestId('dona-ahorrado')).toBeNull();
+  });
+
   it('dejar presionado el centro abre TODAS las categorías, y tocar una anota en ella', async () => {
     const { findByLabelText, getByLabelText, getAllByLabelText } = pintar();
     const centro = await findByLabelText(/^Ingresos .*2.000.000, gastos/);

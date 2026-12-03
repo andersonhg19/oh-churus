@@ -78,6 +78,8 @@ Exportar a Excel se queda.
   quitó el texto de ayuda).
 - **7.5** — lo pagado con el ahorro no cuenta como gasto del sueldo en el
   centro de la dona ni en el total de Movimientos.
+- **7.11** — el centro de la dona muestra lo ahorrado del mes: no es gasto,
+  pero tampoco estaba disponible y el margen se veía inflado.
 - **7.10** — el presupuesto del mes sigue a los programados que se crean,
   cambian o borran a mitad de mes (antes había que corregirlo a mano y el mes
   siguiente se copiaba descuadrado).

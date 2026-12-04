@@ -57,4 +57,25 @@ export const scheduledService = {
     );
     return response.data;
   },
+
+  /* Ola 7.13: la plata por separar de UN mes. 0 = no aplica este mes. */
+  ajustarBolsaDelMes: async (scheduledMovementId: number, periodKey: string, amount: number, budgetStartDay?: number) => {
+    const response = await api.post<ResultDTO<BolsaDelMes>>(`${BASE}/provision-month/set`,
+      { scheduledMovementId, periodKey, amount, budgetStartDay });
+    return response.data;
+  },
+
+  deshacerBolsaDelMes: async (scheduledMovementId: number, periodKey: string, budgetStartDay?: number) => {
+    const response = await api.post<ResultDTO<BolsaDelMes>>(`${BASE}/provision-month/undo`,
+      { scheduledMovementId, periodKey, budgetStartDay });
+    return response.data;
+  },
 };
+
+export interface BolsaDelMes {
+  scheduledMovementId: number;
+  periodKey: string;
+  amount: number;
+  baseAmount: number;
+  adjusted: boolean;
+}

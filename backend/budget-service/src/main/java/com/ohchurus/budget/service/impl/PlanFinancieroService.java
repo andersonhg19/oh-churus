@@ -3,11 +3,13 @@ package com.ohchurus.budget.service.impl;
 import com.ohchurus.budget.dto.output.ResultDTO;
 import com.ohchurus.budget.entity.Category;
 import com.ohchurus.budget.entity.Movement;
+import com.ohchurus.budget.entity.ProvisionMonth;
 import com.ohchurus.budget.entity.ScheduledMovement;
 import com.ohchurus.budget.enums.CategoryType;
 import com.ohchurus.budget.enums.ScheduledKind;
 import com.ohchurus.budget.repository.CategoryRepository;
 import com.ohchurus.budget.repository.MovementRepository;
+import com.ohchurus.budget.repository.ProvisionMonthRepository;
 import com.ohchurus.budget.repository.ScheduledMovementRepository;
 import com.ohchurus.budget.util.CalendarioDeRecurrencias;
 import com.ohchurus.budget.util.CalendarioDeRecurrencias.Ocurrencia;
@@ -59,15 +61,18 @@ public class PlanFinancieroService {
     private final MovementRepository movimientos;
     private final CategoryRepository categorias;
     private final HouseholdServiceImpl hogares;
+    private final ProvisionMonthRepository bolsasDelMes;
 
     public PlanFinancieroService(ScheduledMovementRepository programados,
                                  MovementRepository movimientos,
                                  CategoryRepository categorias,
-                                 HouseholdServiceImpl hogares) {
+                                 HouseholdServiceImpl hogares,
+                                 ProvisionMonthRepository bolsasDelMes) {
         this.programados = programados;
         this.movimientos = movimientos;
         this.categorias = categorias;
         this.hogares = hogares;
+        this.bolsasDelMes = bolsasDelMes;
     }
 
     // ========================================================================
@@ -75,7 +80,7 @@ public class PlanFinancieroService {
 
     /** Un programado con lo que hace falta saber de el, resuelto una vez. */
     record Linea(ScheduledMovement p, Category cat, Long pagador, ScheduledKind clase,
-                 Map<LocalDate, Movement> porClave) {
+                 Map<LocalDate, Movement> porClave, Map<LocalDate, BigDecimal> ajustes) {
         boolean ingreso() { return cat != null && cat.getType() == CategoryType.INCOME; }
         boolean compartida() { return cat != null && cat.getHouseholdId() != null; }
     }
@@ -92,6 +97,10 @@ public class PlanFinancieroService {
             this(l, fecha, clave, monto, estado, movimientoId, BigDecimal.ZERO);
         }
         BigDecimal planeado() { return monto.add(liberado); }
+        /** El valor de siempre (el del programado). */
+        BigDecimal base() { return l.p().getAmount() != null ? l.p().getAmount() : BigDecimal.ZERO; }
+        /** Ola 7.13: esta bolsa tiene un valor propio en este mes. */
+        boolean ajustada() { return l.clase() == ScheduledKind.PROVISION && l.ajustes().containsKey(clave); }
     }
 
     List<Linea> visibles(Long yo) {
@@ -101,6 +110,15 @@ public class PlanFinancieroService {
                 : programados.findByUserIdAndActiveTrue(yo);
         Map<Long, Category> cache = new HashMap<>();
         List<Linea> lineas = new ArrayList<>();
+        /* Ola 7.13: los ajustes del mes de las bolsas, de una sola consulta. */
+        Map<Long, Map<LocalDate, BigDecimal>> ajustes = new HashMap<>();
+        List<Long> deBolsa = lista.stream().filter(p -> ScheduledKind.de(p.getKind()) == ScheduledKind.PROVISION)
+                .map(ScheduledMovement::getId).toList();
+        if (!deBolsa.isEmpty()) {
+            for (ProvisionMonth a : bolsasDelMes.findByScheduledMovementIdIn(deBolsa)) {
+                ajustes.computeIfAbsent(a.getScheduledMovementId(), k -> new HashMap<>()).put(a.getPeriodKey(), a.getAmount());
+            }
+        }
         for (ScheduledMovement p : lista) {
             Category c = cache.computeIfAbsent(p.getCategoryId(),
                     id -> categorias.findByIdAndActiveTrue(id).orElse(null));
@@ -114,7 +132,7 @@ public class PlanFinancieroService {
                 porClave.putIfAbsent(m.getPeriodStart() != null ? m.getPeriodStart() : m.getDate(), m);
             }
             lineas.add(new Linea(p, c, ScheduledMovementServiceImpl.pagadorDe(p),
-                    ScheduledKind.de(p.getKind()), porClave));
+                    ScheduledKind.de(p.getKind()), porClave, ajustes.getOrDefault(p.getId(), Map.of())));
         }
         return lineas;
     }
@@ -144,6 +162,8 @@ public class PlanFinancieroService {
                del 1 al 15 no esta vencida el 9. */
             LocalDate cuando = m != null && m.getDate() != null ? m.getDate() : o.fecha();
             if (cerradoSinPagar) monto = BigDecimal.ZERO;
+            /* Ola 7.13: la bolsa con un valor propio este mes (0 = no aplica). */
+            if (l.clase() == ScheduledKind.PROVISION && l.ajustes().containsKey(o.clave())) monto = l.ajustes().get(o.clave());
             String estado;
             if (l.clase() == ScheduledKind.PROVISION) estado = "PROVISION";
             else if (cerradoSinPagar) estado = "LIBERADO";
@@ -185,6 +205,11 @@ public class PlanFinancieroService {
         m.put("payerUserId", f.l().pagador());
         m.put("payerName", hogares.apodoDe(f.l().pagador()));
         m.put("notes", f.l().p().getNotes());
+        m.put("periodKey", f.clave() != null ? f.clave().toString() : null);
+        if (f.l().clase() == ScheduledKind.PROVISION) {
+            m.put("baseAmount", f.base());
+            m.put("adjusted", f.ajustada());
+        }
         return m;
     }
 

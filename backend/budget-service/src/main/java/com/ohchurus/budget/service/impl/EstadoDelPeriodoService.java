@@ -512,6 +512,9 @@ public class EstadoDelPeriodoService {
             r.put("released", c.liberado);
             r.put("provision", c.bolsa);
             r.put("provisionLeft", bolsaRestante);
+            /* Ola 7.13: cuanto se paso la bolsa (sin el tope en 0 de lo que queda). */
+            r.put("provisionOver", c.bolsa.signum() > 0
+                    ? otros.add(c.comprometidoSinElemento).subtract(c.bolsa).max(BigDecimal.ZERO) : BigDecimal.ZERO);
             r.put("otherSpending", otros);
             r.put("byPerson", personas(c.porPersona));
             if (detalle) r.put("items", c.elementos);
@@ -655,6 +658,13 @@ public class EstadoDelPeriodoService {
         Long pagador = pagadorDe(f.l(), f);
         m.put("payerUserId", pagador);
         m.put("payerName", hogares.apodoDe(pagador));
+        /* Ola 7.13: la clave del mes (para ajustar esa bolsa ese mes) y, en las
+           bolsas, el valor de siempre y si este mes tiene uno propio. */
+        m.put("periodKey", f.clave() != null ? f.clave().toString() : null);
+        if (f.l().clase() == ScheduledKind.PROVISION) {
+            m.put("baseAmount", f.base());
+            m.put("adjusted", f.ajustada());
+        }
         return m;
     }
 

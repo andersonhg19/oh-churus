@@ -341,6 +341,35 @@ cuenta las ocurrencias no generadas como `PREVISTO` (§10).
   (`PlanFinancieroService.Fecha.planeado`). En el plan la fecha sale como `LIBERADO`.
 - Deshacer usa `findById` (no `ActiveTrue`) a propósito, para encontrar el inactivo.
 
+### 5.6b La plata por separar de UN mes (ola 7.13)
+
+`BolsaDelMesService` (`/v1/scheduled/provision-month/set` y `/undo`), tabla
+`oc_budget_provision_month` (`MIG/comun/V22__bolsa_del_mes.sql`, RLS en
+`MIG/postgresql/V23__...`). Una PROVISION (mercado, carro) no genera pendiente,
+así que su ajuste del mes vive aparte:
+- Solo se guarda la **excepción** (programado, clave del mes = `periodKey`, valor).
+  Poner el valor de siempre es deshacer. **0 = "no aplica este mes"**.
+- `PlanFinancieroService.fechas` usa ese valor en la fecha de esa clave; por eso la
+  bolsa, lo planeado (`planDeLineas`), lo libre y las responsabilidades cambian
+  solo ese mes.
+- **El presupuesto de la categoría en ese periodo se mueve por la diferencia**
+  (`PresupuestoQueSigueAlPlan.foto(yo, corte, fecha de la ocurrencia)`), también
+  con "no aplica" (nadie lo gasta). Y como `PresupuestoDeProgramados` cuenta cada
+  mes con su valor, **la copia al mes siguiente vuelve al de siempre**.
+- "Lo paga la pareja este mes" (el total del hogar no cambia) **no** es esto: es la
+  ola 7.14.
+- Solo PROVISION, solo una clave real de su calendario, valor ≥ 0. Lo puede
+  ajustar quien ve el programado (lo suyo o una categoría del hogar).
+- Si el programado cambia de calendario o deja de ser PROVISION, se **borran** sus
+  ajustes desde el mes actual (`ScheduledMovementServiceImpl.update`): no
+  reaparecen si vuelve a ser bolsa.
+- El estado expone por categoría `provisionOver` (cuánto se pasó la bolsa) y en
+  cada elemento `periodKey`, `baseAmount` y `adjusted`.
+- En la pantalla "Por pagar" (`PorConfirmarScreen` + `PlataPorSeparar`), sección
+  "Plata por separar": "quedan X de Y" **por categoría** (una compra no dice de la
+  parte de quién salió) y debajo lo que pone cada uno. Se lee del estado del HOGAR,
+  así que solo salen las bolsas de categorías compartidas.
+
 ### 5.7 Borrar un programado
 
 `delete`: lógico, y desactiva sus pendientes **sin confirmar**. Lo confirmado queda.

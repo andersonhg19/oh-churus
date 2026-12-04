@@ -58,6 +58,30 @@
         },
         "type" : "object"
       },
+      "BolsaDelMesDTO" : {
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "budgetStartDay" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "periodKey" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "scheduledMovementId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "periodKey",
+          "scheduledMovementId"
+        ],
+        "type" : "object"
+      },
       "CardPayDTO" : {
         "properties" : {
           "amount" : {
@@ -2106,6 +2130,66 @@
         },
         "tags" : [
           "scheduled-movement-controller"
+        ]
+      }
+    },
+    "/v1/scheduled/provision-month/set" : {
+      "post" : {
+        "operationId" : "ajustar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BolsaDelMesDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "bolsa-del-mes-controller"
+        ]
+      }
+    },
+    "/v1/scheduled/provision-month/undo" : {
+      "post" : {
+        "operationId" : "deshacer",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BolsaDelMesDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "bolsa-del-mes-controller"
         ]
       }
     },

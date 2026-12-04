@@ -446,6 +446,36 @@ class AislamientoEntreUsuariosTest {
     }
 
     @Nested
+    @DisplayName("Plata por separar de un mes (ola 7.13)")
+    class BolsasDelMes {
+
+        @Autowired private com.ohchurus.budget.repository.ProvisionMonthRepository bolsasDelMes;
+
+        @Test
+        @DisplayName("no puede cambiarle ni deshacerle a Ana el valor del mes de su plata por separar")
+        void ajustarBolsaAjena() throws Exception {
+            bolsasDelMes.deleteAll();
+            ScheduledMovement mercado = programados.save(ScheduledMovement.builder()
+                    .userId(ANA).categoryId(categoriaDeAna).name("Mercado de Ana")
+                    .amount(new BigDecimal("600000")).frequency(Frequency.MONTHLY).kind(com.ohchurus.budget.enums.ScheduledKind.PROVISION)
+                    .startDate(LocalDate.now().withDayOfMonth(1)).dayOfMonth(1).active(true).build());
+            String mes = LocalDate.now().withDayOfMonth(1).toString();
+            String cuerpo = "{\"scheduledMovementId\":" + mercado.getId() + ",\"periodKey\":\"" + mes + "\",\"amount\":0}";
+            atacar("/v1/scheduled/provision-month/set", cuerpo);
+            assertThat(bolsasDelMes.findByScheduledMovementId(mercado.getId()))
+                    .as("Bruno le cambio a Ana su plata por separar").isEmpty();
+
+            bolsasDelMes.save(com.ohchurus.budget.entity.ProvisionMonth.builder().scheduledMovementId(mercado.getId())
+                    .periodKey(LocalDate.now().withDayOfMonth(1)).amount(new BigDecimal("900000"))
+                    .categoryId(categoriaDeAna).userId(ANA).build());
+            atacar("/v1/scheduled/provision-month/undo", cuerpo);
+            assertThat(bolsasDelMes.findByScheduledMovementId(mercado.getId()))
+                    .as("Bruno le deshizo a Ana su ajuste").hasSize(1);
+            bolsasDelMes.deleteAll();
+        }
+    }
+
+    @Nested
     @DisplayName("Nucleo familiar")
     class NucleoFamiliar {
 

@@ -42,8 +42,13 @@ public class PresupuestoQueSigueAlPlan {
 
     /** Null si no se sabe el dia de corte: sin periodo no se toca nada. */
     public Foto foto(Long yo, Integer corte) {
-        if (yo == null || corte == null) return null;
-        LocalDate inicio = PeriodUtils.getStartOfPeriod(corte, LocalDate.now());
+        return foto(yo, corte, LocalDate.now());
+    }
+
+    /** La foto del periodo que contiene la fecha dada (ola 7.13: el mes que se ajusta puede no ser el de hoy). */
+    public Foto foto(Long yo, Integer corte, LocalDate referencia) {
+        if (yo == null || corte == null || referencia == null) return null;
+        LocalDate inicio = PeriodUtils.getStartOfPeriod(corte, referencia);
         LocalDate fin = PeriodUtils.getEndOfPeriod(corte, inicio);
         return new Foto(yo, inicio, fin, programados.porCategoria(yo, inicio, fin));
     }

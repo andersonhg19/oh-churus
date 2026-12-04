@@ -16,6 +16,9 @@ import { useAlcance } from '../../contexts/AlcanceContext';
 import { useCarga, exigir } from '../../hooks/useCarga';
 import { dashboardService } from '../../services/dashboardService';
 import { movementService } from '../../services/movementService';
+import { scheduledService } from '../../services/scheduledService';
+import { estadoService, CategoriaDelPeriodo } from '../../services/estadoService';
+import PlataPorSeparar, { BolsaElegida } from '../../components/molecules/PlataPorSeparar';
 import { fechaLocalISO, formatCurrency, formatDateShort } from '../../utils/format';
 
 /** "1 confirmado", "3 confirmados": el aviso no puede decir "1 confirmados". */
@@ -51,12 +54,21 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
   /* Liberar: "este mes no ahorro, uso esa plata para otra cosa". */
   const [liberando, setLiberando] = useState<Movement | null>(null);
   const [confirmando, setConfirmando] = useState(false);
+  /* Ola 7.13: la plata por separar del periodo (del hogar: "quedan" es de la categoria). */
+  const [bolsas, setBolsas] = useState<CategoriaDelPeriodo[]>([]);
+  const [bolsa, setBolsa] = useState<BolsaElegida | null>(null);
+  const [cambiandoBolsa, setCambiandoBolsa] = useState<BolsaElegida | null>(null);
 
   const traer = useCallback(async () => {
     if (!user) return;
     setTodos(exigir(await dashboardService.getPending(user.userId, corte, periodo.inicio)) || []);
     setMarcados({});
     setValores({});
+    /* Si el estado no carga, los pagos se siguen viendo: la seccion solo no sale. */
+    try {
+      const e = await estadoService.periodo(corte, periodo.inicio, { tipo: 'HOGAR' });
+      setBolsas(e?.correct ? e.object?.categories || [] : []);
+    } catch { setBolsas([]); }
   }, [user, corte, periodo.inicio]);
   const { cargando, error, cargar } = useCarga(traer);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
@@ -111,6 +123,31 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
       setAbierto(null);
       cargar();
     } catch { showToast('error', 'Error', 'No se pudo cambiar quién paga'); }
+  };
+
+  const ajustarBolsa = async (b: BolsaElegida, monto: number) => {
+    const { item } = b;
+    if (item.scheduledMovementId == null || !item.periodKey) return;
+    try {
+      const r = await scheduledService.ajustarBolsaDelMes(item.scheduledMovementId, item.periodKey, monto, corte);
+      if (!r.correct) { showToast('error', 'No se pudo cambiar', r.message); return; }
+      showToast('success', monto === 0 ? `${item.name}: no aplica este mes` : `${item.name}: ${formatCurrency(monto)} este mes`,
+        'Solo este mes; el siguiente vuelve al valor de siempre');
+      setBolsa(null); setCambiandoBolsa(null);
+      cargar();
+    } catch { showToast('error', 'Error', 'No se pudo cambiar la plata por separar'); }
+  };
+
+  const deshacerBolsa = async (b: BolsaElegida) => {
+    const { item } = b;
+    if (item.scheduledMovementId == null || !item.periodKey) return;
+    try {
+      const r = await scheduledService.deshacerBolsaDelMes(item.scheduledMovementId, item.periodKey, corte);
+      if (!r.correct) { showToast('error', 'No se pudo deshacer', r.message); return; }
+      showToast('success', `${item.name}: vuelve a ${formatCurrency(item.baseAmount || 0)}`);
+      setBolsa(null);
+      cargar();
+    } catch { showToast('error', 'Error', 'No se pudo deshacer'); }
   };
 
   const cabeza = <Encabezado titulo="Por confirmar" atras conAlcance={false} />;
@@ -205,6 +242,9 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
             </View>
           );
         })}
+        <PlataPorSeparar categorias={bolsas} nombreDe={(u) => nombreDe(u)}
+          persona={quien === 'DOS' ? null : soloMios ? Number(user?.userId) : Number(quien)}
+          onTocar={setBolsa} />
       </ScrollView>
 
       {elegidos.length > 0 && (
@@ -243,6 +283,33 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
           </View>
         </TouchableOpacity>
       </Modal>
+
+      <Modal visible={!!bolsa} transparent animationType="slide" onRequestClose={() => setBolsa(null)}>
+        <TouchableOpacity style={styles.fondo} activeOpacity={1} onPress={() => setBolsa(null)} accessibilityRole="button" accessibilityLabel="Cerrar">
+          <View style={[styles.hoja, { backgroundColor: colors.surface }]}>
+            {bolsa && (
+              <>
+                <AppText variant="subtitle">{bolsa.item.name}</AppText>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {bolsa.categoria.categoryName} · pone {bolsa.item.payerName || nombreDe(bolsa.item.payerUserId)} · este mes {formatCurrency(bolsa.item.amount || 0)}
+                  {bolsa.item.adjusted ? ` (de siempre ${formatCurrency(bolsa.item.baseAmount || 0)})` : ''}
+                </AppText>
+                {accion('Cambiar el valor solo este mes', 'edit', () => { setCambiandoBolsa(bolsa); setBolsa(null); },
+                  'Cambiar el valor de esta plata por separar solo este mes')}
+                {(bolsa.item.amount || 0) > 0 && accion('No aplica este mes', 'close', () => ajustarBolsa(bolsa, 0),
+                  'No aplica este mes: deja de separarse y el presupuesto de la categoría baja este mes')}
+                {bolsa.item.adjusted && accion(`Deshacer: volver a ${formatCurrency(bolsa.item.baseAmount || 0)}`, 'history',
+                  () => deshacerBolsa(bolsa), 'Deshacer el cambio de este mes')}
+              </>
+            )}
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      <MontoModal visible={!!cambiandoBolsa} titulo={`${cambiandoBolsa?.item.name || 'Plata por separar'} este mes`}
+        detalle="Solo este mes: el presupuesto de la categoría se mueve por la diferencia y el mes siguiente vuelve al valor de siempre"
+        inicial={cambiandoBolsa ? cambiandoBolsa.item.amount || 0 : 0} textoListo="Guardar"
+        onListo={(v) => cambiandoBolsa && ajustarBolsa(cambiandoBolsa, v)} onCerrar={() => setCambiandoBolsa(null)} />
 
       <MontoModal visible={!!liberando} titulo={`Liberar de ${liberando?.description || 'este pago'}`}
         detalle="El presupuesto no cambia: al cierre se verá cuánto se cumplió y cuánto se liberó"

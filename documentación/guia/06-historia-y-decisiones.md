@@ -78,6 +78,9 @@ Exportar a Excel se queda.
   quitó el texto de ayuda).
 - **7.5** — lo pagado con el ahorro no cuenta como gasto del sueldo en el
   centro de la dona ni en el total de Movimientos.
+- **7.13** — la plata por separar (mercado, carro) se ve en "Por pagar" con
+  "quedan X de Y" y se cambia solo un mes: otro valor, "no aplica" o deshacer.
+  Antes solo se podía editar el programado, y eso cambiaba todos los meses.
 - **7.12** — abajo en el Inicio se ve "En tu cuenta" (lo que debería haber en
   el banco hoy) y, chico, "Después de pagar todo" (lo libre). Motivo: lo libre
   resta lo pendiente y la plata por separar, y se confundía con el saldo real.
@@ -278,6 +281,14 @@ falta. No las borres ni las reutilices sin preguntar.
       tarjeta es gasto del mes al comprarla, pero sale del banco cuando se paga
       la tarjeta ("Pagar tarjeta"). No son cuentas bancarias (siguen
       retiradas): es un cálculo, no un saldo guardado.
+20. **La plata por separar se ajusta por mes como excepción** (ola 7.13).
+    - *Por qué:* "hubo fiesta" o "este mes no aplica" obligaban a editar el
+      programado, que cambia todos los meses.
+    - *Cómo:* una tabla de excepciones (no movimientos falsos: una bolsa no se
+      paga). Cambiar el valor, incluido 0 ("no aplica"), mueve el presupuesto de
+      ese mes; el mes siguiente vuelve solo. Se validó con la práctica de YNAB,
+      EveryDollar y Copilot ("solo este mes"). Quién pone la plata es otra cosa y
+      no toca el presupuesto (ola 7.14).
 
 Además siguen vigentes las invariantes técnicas de las olas 1–4 (identidad del
 token, "no existe" en vez de "no puedes", Flyway con `validate`, guardarraíles de

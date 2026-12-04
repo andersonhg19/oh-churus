@@ -4,8 +4,10 @@ import com.ohchurus.budget.entity.Category;
 import com.ohchurus.budget.entity.Movement;
 import com.ohchurus.budget.entity.ScheduledMovement;
 import com.ohchurus.budget.enums.CategoryType;
+import com.ohchurus.budget.enums.ScheduledKind;
 import com.ohchurus.budget.repository.CategoryRepository;
 import com.ohchurus.budget.repository.MovementRepository;
+import com.ohchurus.budget.repository.ProvisionMonthRepository;
 import com.ohchurus.budget.repository.ScheduledMovementRepository;
 import com.ohchurus.budget.util.CalendarioDeRecurrencias;
 import org.springframework.stereotype.Component;
@@ -28,6 +30,8 @@ import java.util.Map;
  *
  * Se cuenta con el monto del programado, no con lo pagado: si la luz de
  * noviembre llego mas cara, el presupuesto de diciembre no debe moverse por eso.
+ * La excepcion es la bolsa con un valor propio en un mes (ola 7.13): ese mes
+ * cuenta con su valor, y asi la copia al mes siguiente vuelve al de siempre.
  *
  * Un programado BORRADO no tiene fechas en el plan, pero si estuvo en el
  * periodo anterior (dejo pagos confirmados alli), su monto si estaba en el
@@ -40,13 +44,16 @@ public class PresupuestoDeProgramados {
     private final MovementRepository movimientos;
     private final CategoryRepository categorias;
     private final HouseholdServiceImpl hogares;
+    private final ProvisionMonthRepository bolsasDelMes;
 
     public PresupuestoDeProgramados(ScheduledMovementRepository programados, MovementRepository movimientos,
-                                    CategoryRepository categorias, HouseholdServiceImpl hogares) {
+                                    CategoryRepository categorias, HouseholdServiceImpl hogares,
+                                    ProvisionMonthRepository bolsasDelMes) {
         this.programados = programados;
         this.movimientos = movimientos;
         this.categorias = categorias;
         this.hogares = hogares;
+        this.bolsasDelMes = bolsasDelMes;
     }
 
     /** Categoria de gasto → lo que suman sus programados entre ini y fin (ambos incluidos). */
@@ -64,11 +71,29 @@ public class PresupuestoDeProgramados {
             /* Lo que se paga con un ahorro no es presupuesto del mes (ola 7.9). */
             if (p.getFundedFromCategoryId() != null) continue;
             BigDecimal monto = p.getAmount() != null ? p.getAmount() : BigDecimal.ZERO;
+            if (Boolean.TRUE.equals(p.getActive()) && ScheduledKind.de(p.getKind()) == ScheduledKind.PROVISION) {
+                BigDecimal suma = delPlanConAjustes(p, monto, ini, fin);
+                if (suma != null) out.merge(c.getId(), suma, BigDecimal::add);
+                continue;
+            }
             long veces = Boolean.TRUE.equals(p.getActive()) ? fechasDelPlan(p, ini, fin) : pagosConfirmados(p, ini, fin);
             if (veces == 0) continue;
             out.merge(c.getId(), monto.multiply(BigDecimal.valueOf(veces)), BigDecimal::add);
         }
         return out;
+    }
+
+    /** La bolsa fecha por fecha, con el valor propio del mes si lo tiene. Null si no cae en el periodo. */
+    private BigDecimal delPlanConAjustes(ScheduledMovement p, BigDecimal monto, LocalDate ini, LocalDate fin) {
+        Map<LocalDate, BigDecimal> ajustes = new HashMap<>();
+        bolsasDelMes.findByScheduledMovementId(p.getId()).forEach(a -> ajustes.put(a.getPeriodKey(), a.getAmount()));
+        BigDecimal suma = null;
+        for (CalendarioDeRecurrencias.Ocurrencia o : CalendarioDeRecurrencias.ocurrenciasHasta(p, fin.plusDays(3))) {
+            if (o.fecha().isBefore(ini) || o.fecha().isAfter(fin)) continue;
+            BigDecimal v = ajustes.getOrDefault(o.clave(), monto);
+            suma = suma == null ? v : suma.add(v);
+        }
+        return suma;
     }
 
     private static long fechasDelPlan(ScheduledMovement p, LocalDate ini, LocalDate fin) {

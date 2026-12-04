@@ -23,6 +23,12 @@ export interface ElementoDelPlan {
   released?: number;
   payerUserId: number;
   payerName?: string;
+  /** La clave del mes de esta fecha (para ajustar una bolsa ese mes, ola 7.13). */
+  periodKey?: string;
+  /** En una bolsa: el valor de siempre (el del programado). */
+  baseAmount?: number;
+  /** En una bolsa: este mes tiene un valor propio. */
+  adjusted?: boolean;
 }
 
 export interface CategoriaDelPeriodo {
@@ -44,6 +50,8 @@ export interface CategoriaDelPeriodo {
   released?: number;
   provision: number;
   provisionLeft: number;
+  /** Cuanto se paso la bolsa este mes (ola 7.13). */
+  provisionOver?: number;
   otherSpending: number;
   byPerson: { userId: number; name?: string; actual: number; committed: number }[];
   items?: ElementoDelPlan[];

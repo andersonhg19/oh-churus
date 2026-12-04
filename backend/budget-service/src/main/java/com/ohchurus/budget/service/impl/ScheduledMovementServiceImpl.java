@@ -75,6 +75,10 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private PresupuestoQueSigueAlPlan presupuestoQueSigue;
 
+    /* Ola 7.13: los valores propios de un mes de las bolsas. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ohchurus.budget.repository.ProvisionMonthRepository bolsasDelMes;
+
     private PresupuestoQueSigueAlPlan.Foto fotoDelPresupuesto(Integer corte) {
         return presupuestoQueSigue != null
                 ? presupuestoQueSigue.foto(com.ohchurus.budget.util.SecurityUtils.getAuthenticatedUserId(), corte)
@@ -269,6 +273,7 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
            realinearOcurrencias). */
         String calendarioAntes = firmaDelCalendario(scheduled);
         Antes antes = new Antes(scheduled.getAmount(), scheduled.getCategoryId(), scheduled.getName(), pagadorDe(scheduled));
+        ScheduledKind claseAntes = ScheduledKind.de(scheduled.getKind());
         /* El dueno NUNCA cambia al actualizar. Antes se reasignaba al userId
            del cuerpo cuando la categoria era personal, asi que mandar el id de
            un programado ajeno bastaba para quedarse con el. */
@@ -324,8 +329,17 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
         }
 
         ScheduledMovement saved = scheduledMovementRepository.save(scheduled);
-        realinearOcurrencias(saved, !calendarioAntes.equals(firmaDelCalendario(saved)),
+        boolean cambioElCalendario = !calendarioAntes.equals(firmaDelCalendario(saved));
+        realinearOcurrencias(saved, cambioElCalendario,
                 dto.getBudgetStartDay() != null ? dto.getBudgetStartDay() : 1, antes);
+        /* Ola 7.13: con otro calendario o si deja de ser bolsa, los valores
+           propios de este mes en adelante ya no apuntan a lo mismo: se borran
+           (si vuelve a ser bolsa, no reaparecen solos). Lo de meses pasados queda. */
+        if (bolsasDelMes != null && (cambioElCalendario || claseAntes != ScheduledKind.de(saved.getKind()))) {
+            long n = bolsasDelMes.deleteByScheduledMovementIdAndPeriodKeyGreaterThanEqual(
+                    saved.getId(), LocalDate.now().withDayOfMonth(1));
+            if (n > 0) log.info("Scheduled {} changed calendar or kind: {} monthly provision values removed", saved.getId(), n);
+        }
         /* El ahorro con el que se paga pasa a los pendientes sin confirmar; lo
            ya pagado se queda como se pago. */
         if (!Objects.equals(origenAntes, saved.getFundedFromCategoryId())) {

@@ -78,9 +78,17 @@ Feature: Estado del periodo y pendientes por el gateway
     Then status 200
     And match response.correct == true
 
+    # Mis cifras, pedidas sin userId...
+    Given path '/v1/estado/periodo'
+    And request { budgetStartDay: 1, referenceDate: '#(hoy)' }
+    When method POST
+    Then status 200
+    * def mias = response.object.totals
+
+    # ...son las mismas que salen si en el cuerpo va el id de otra persona.
     Given path '/v1/estado/periodo'
     And request { userId: 999999999, budgetStartDay: 1, referenceDate: '#(hoy)' }
     When method POST
     Then status 200
     And match response.correct == true
-    And assert response.object.totals.spent >= 777
+    And match response.object.totals == mias

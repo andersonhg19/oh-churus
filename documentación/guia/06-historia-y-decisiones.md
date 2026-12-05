@@ -78,6 +78,13 @@ Exportar a Excel se queda.
   quitó el texto de ayuda).
 - **7.5** — lo pagado con el ahorro no cuenta como gasto del sueldo en el
   centro de la dona ni en el total de Movimientos.
+- **Auditoría 2026-12-05** (backend, sin cambio de producto) — se cerraron
+  costuras entre el plan y los movimientos: un pendiente borrado ya no se sigue
+  pidiendo (borrar = omitir), editar un programado con error no guarda nada,
+  confirmar un pago "con el ahorro" valida el saldo, la quincena le cobra el
+  pendiente a quien lo paga esta vez y ve los "por pagar" a mano, una deuda
+  vencida con cuota sin pagar sigue siendo deuda, y el historial con corte
+  29–31 no se salta periodos. Pruebas: `LaAuditoriaFinancieraTest`.
 - **7.13** — la plata por separar (mercado, carro) se ve en "Por pagar" con
   "quedan X de Y" y se cambia solo un mes: otro valor, "no aplica" o deshacer.
   Antes solo se podía editar el programado, y eso cambiaba todos los meses.

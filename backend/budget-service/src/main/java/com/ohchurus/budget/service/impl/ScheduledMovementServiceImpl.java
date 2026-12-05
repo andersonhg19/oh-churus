@@ -267,6 +267,30 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
         }
 
         ScheduledMovement scheduled = existing.get();
+        /* Se valida TODO antes de tocar la entidad. Esta clase es transaccional
+           y la entidad esta gestionada: un 400 devuelto DESPUES de los set
+           igual guardaba el monto, la categoria y el calendario nuevos, sin
+           realinear los pendientes ni ajustar el presupuesto. */
+        Long yoMismo = com.ohchurus.budget.util.SecurityUtils.getAuthenticatedUserId();
+        Long pagadorFinal = dto.getPayerUserId() != null ? dto.getPayerUserId() : scheduled.getPayerUserId();
+        /* Responsable: el que llega, o el de siempre con la categoria nueva (la
+           categoria pudo pasar a privada y lo paga la pareja). */
+        if (pagadorFinal != null) {
+            String pagadorInvalido = pagadorInvalido(pagadorFinal, dto.getCategoryId(), yoMismo);
+            if (pagadorInvalido != null) {
+                return new ResultDTO(false, pagadorInvalido, 400);
+            }
+        }
+        /* Con la clase o la categoria nuevas, el ahorro de siempre puede dejar
+           de valer (paso a ser un ahorro, o se movio a la categoria del ahorro). */
+        Long origenFinal = dto.getFundedFromCategoryId() != null
+                ? origen(dto.getFundedFromCategoryId()) : scheduled.getFundedFromCategoryId();
+        ScheduledKind claseFinal = ScheduledKind.de(dto.getKind() != null ? dto.getKind() : scheduled.getKind());
+        String origenInvalido = origenInvalido(origenFinal, dto.getCategoryId(), claseFinal);
+        if (origenInvalido != null) {
+            return new ResultDTO(false, origenInvalido, 400);
+        }
+
         PresupuestoQueSigueAlPlan.Foto antesDelPresupuesto = fotoDelPresupuesto(dto.getBudgetStartDay());
         /* La firma del calendario ANTES de tocarlo: si cambia, las ocurrencias
            ya generadas quedan con claves del calendario viejo (ver
@@ -293,11 +317,6 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
            devolverle el gimnasio de Samy a quien lo creo. Para vaciar las notas
            se manda un texto vacio. */
         if (dto.getPayerUserId() != null) {
-            String pagadorInvalido = pagadorInvalido(dto.getPayerUserId(), dto.getCategoryId(),
-                    com.ohchurus.budget.util.SecurityUtils.getAuthenticatedUserId());
-            if (pagadorInvalido != null) {
-                return new ResultDTO(false, pagadorInvalido, 400);
-            }
             scheduled.setPayerUserId(dto.getPayerUserId());
         }
         if (dto.getKind() != null) {
@@ -310,24 +329,6 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
         if (dto.getFundedFromCategoryId() != null) {
             scheduled.setFundedFromCategoryId(origen(dto.getFundedFromCategoryId()));
         }
-        /* Con la clase o la categoria nuevas, el ahorro de siempre puede dejar
-           de valer (paso a ser un ahorro, o se movio a la categoria del ahorro). */
-        String origenInvalido = origenInvalido(scheduled.getFundedFromCategoryId(), scheduled.getCategoryId(),
-                ScheduledKind.de(scheduled.getKind()));
-        if (origenInvalido != null) {
-            return new ResultDTO(false, origenInvalido, 400);
-        }
-
-        /* Con la categoria nueva el responsable de siempre puede dejar de ser
-           valido (la categoria paso a privada y lo paga la pareja). */
-        if (scheduled.getPayerUserId() != null) {
-            String pagadorInvalido = pagadorInvalido(scheduled.getPayerUserId(), scheduled.getCategoryId(),
-                    com.ohchurus.budget.util.SecurityUtils.getAuthenticatedUserId());
-            if (pagadorInvalido != null) {
-                return new ResultDTO(false, pagadorInvalido, 400);
-            }
-        }
-
         ScheduledMovement saved = scheduledMovementRepository.save(scheduled);
         boolean cambioElCalendario = !calendarioAntes.equals(firmaDelCalendario(saved));
         realinearOcurrencias(saved, cambioElCalendario,

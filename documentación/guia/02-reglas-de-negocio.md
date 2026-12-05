@@ -144,6 +144,9 @@ revierte (`BS/util/Transacciones.java`).
 - `confirmarVarios(ids, montos)` (`/confirm-batch`): **todo o nada**. Valida todo
   antes de escribir (ids duplicados, ajenos, montos ≤ 0); salta los ya confirmados;
   si uno falla, revierte. Devuelve `confirmed` y `total` del lote.
+- Si el pendiente se paga con un ahorro (`fundedFromCategoryId`), confirmar
+  **valida el saldo de ese ahorro** (§6.3) antes de tocar nada; en lote, cada
+  confirmación ya ve lo que sacó la anterior (auditoría 2026-12-05).
 
 ### 2.6 Reasignar quién paga un pendiente
 
@@ -319,6 +322,9 @@ cuenta las ocurrencias no generadas como `PREVISTO` (§10).
 
 `updateScheduled` → `realinearOcurrencias(p, cambioElCalendario, corte, antes)`:
 - El dueño (`userId`) nunca cambia.
+- **Se valida todo antes de tocar la entidad** (responsable, ahorro de origen):
+  un 400 no guarda nada. Antes un error después de los `set` igual guardaba el
+  monto y el calendario nuevos (auditoría 2026-12-05).
 - **Si ahora es PROVISION:** se **borran físicamente** (`deleteAll`) sus pendientes sin confirmar.
 - **Si cambió el calendario** (frecuencia, fechas, día, patrón, política):
   - Pendientes sin confirmar de hoy en adelante y sin liberar ⇒ `deleteAll` (borrado
@@ -410,8 +416,12 @@ Migración `MIG/comun/V13__gasto_pagado_con_el_ahorro.sql`. Reglas (`MovementSer
 - **No se puede dejar el ahorro en negativo**: el saldo que se valida es el **de
   quien paga** en ese ahorro (lo que él metió menos lo que él pagó con él, todas
   las fechas), no el del hogar. Al editar se suma de vuelta lo que el propio
-  movimiento ya restaba (`yaSalia`).
+  movimiento ya restaba (`yaSalia`). Se valida al anotar, al editar **y al
+  confirmar** un pendiente (§2.5).
 - No se combina con tarjeta.
+- **De qué ahorro sale una fecha del plan** (`PlanFinancieroService.fondoDe`):
+  manda el **pendiente** si ya existe (a ese se le pudo quitar o poner el ahorro);
+  si no, el programado. Lo usan el estado del periodo y la quincena.
 
 **Cómo cuenta** (`EstadoDelPeriodoService.calcular`, bloque "Pagado con plata ya ahorrada"):
 - **Sí** es gasto de su categoría (`actual` lo incluye; la reparación del carro es gasto del carro).
@@ -434,6 +444,13 @@ Migración `MIG/comun/V13__gasto_pagado_con_el_ahorro.sql`. Reglas (`MovementSer
 
 - `visibles(yo)` → lista de `Linea` (programado + categoría + pagador + clase + sus
   movimientos indexados por clave). Incluye pendientes inactivos **solo si fueron liberados**.
+  Los inactivos no liberados son **omitidos** (borrar = omitir, §2.7): su clave se
+  guarda en `omitidas` y `fechas` **no emite** esa ocurrencia (ni PREVISTO ni
+  VENCIDO, ni cuenta en `toPay`, ingresos esperados, quincena o deudas). No aplica
+  a PROVISION (su "no aplica" es §5.6b).
+- `pagadorEfectivo(linea, fecha)`: el dueño del pendiente si existe, si no el del
+  programado. **Única definición**, usada por estado, quincena, calendario y
+  responsabilidades.
 - `fechas(linea, desde, hasta, hoy)` → `Fecha` con estado:
 
 | Estado | Condición (en este orden) |
@@ -451,7 +468,9 @@ Migración `MIG/comun/V13__gasto_pagado_con_el_ahorro.sql`. Reglas (`MovementSer
 
 ### 7.2 La quincena (`quincena(yo, referencia)`, `/v1/plan/quincena`)
 
-- Solo líneas donde **yo soy el pagador** (`mias`).
+- Todas las líneas que veo, y de cada una **las fechas que pago yo**
+  (`pagadorEfectivo`): un pendiente que esta vez se pasó a la pareja sale de su
+  quincena, no de la mía. Los días de pago y las cuotas sí salen de `mias`.
 - Días de pago = fechas de **mis** programados INCOME entre hoy−70 y hoy+100.
 - Ventana actual = del último pago ≤ hoy hasta el día antes del siguiente pago.
   Sin pagos: de hoy a hoy+1 mes−1. También se calcula la siguiente (`next`).
@@ -463,13 +482,15 @@ Migración `MIG/comun/V13__gasto_pagado_con_el_ahorro.sql`. Reglas (`MovementSer
 grossIncome    = Σ fechas de líneas INCOME
 deductions     = Σ fechas DEDUCTION
 netIncome      = grossIncome − deductions
-payments       = Σ fechas PAYMENT            (paymentsPaid = las PAGADO)
+payments       = Σ fechas PAYMENT + mis "por pagar" anotados a mano de la ventana
+                 (paymentsPaid = las PAGADO)
 savings        = Σ fechas SAVING
 provisions     = Σ fechas PROVISION
 otherIncome    = Σ mis movimientos confirmados INCOME en [inicio, min(hoy, fin)]
                  sin scheduledMovementId y sin fundedFromCategoryId, computables
 otherSpending  = lo mismo pero EXPENSE
-provisionsLeft = Σ por categoría max(0, provisión − otherSpending de esa categoría)
+provisionsLeft = Σ por categoría max(0, provisión − otherSpending de esa categoría
+                                       − "por pagar" a mano de esa categoría)
 
 leftover = netIncome + otherIncome − payments − savings − provisionsLeft − otherSpending
 tight    = leftover < 0
@@ -484,9 +505,12 @@ Notas:
 
 ### 7.4 Otros endpoints del plan
 
-- `cuotas(mias, hoy)`: programados (no INCOME) con `endDate ≥ hoy`: cuotas totales,
-  pagadas (estado PAGADO), restantes, `remainingTotal` (Σ montos no pagados),
-  `endDate` = última que falta, `monthlyFreed = mensualizado(p)`.
+- `cuotas(lineas, hoy)`: programados (no INCOME) con fecha de fin: cuotas totales,
+  pagadas (estado PAGADO), restantes (ni PAGADO ni LIBERADO), `remainingTotal`,
+  `endDate` = última que falta, `monthlyFreed = mensualizado(p)`. Si el fin ya
+  pasó, sigue saliendo **solo** mientras le quede un pendiente real sin pagar
+  (fechas viejas que nunca tuvieron pendiente no cuentan). Se enumera con ±3
+  días de margen por la política de fin de semana.
 - `mensualizado(p)`: DAILY ×30; WEEKLY ×52/12; BIWEEKLY ×26/12; MONTHLY ×1; BIMONTHLY /2; QUARTERLY /3; SEMIANNUAL /6; ANNUAL /12.
 - `alertas`: VENCIDO, PROXIMO (≤ 3 días, `DIAS_DE_AVISO`), CUOTA_TERMINA (quedan ≤ 2), QUINCENA_AJUSTADA. Sin ingresos, provisiones ni deducciones.
 - `calendario(desde, hasta)`: todas las fechas visibles, máx. 400 días.
@@ -653,10 +677,15 @@ freeNow     = incomeReceived − (el mismo paréntesis)
 
 Otros: `incomePending`, `budgeted`, `unassigned = incomeExpected − budgeted`,
 `committed`, `savingsGoal`, `savingsRatePct`, `unbudgetedSpending`, `released`,
-`netSaved`, `savingsBalance`, `executionPct = spent / (budgeted − savingsGoal)`,
+`netSaved`, `savingsBalance`, `executionPct = (spent − fromSavings) / (budgeted − savingsGoal)`,
 y `compliance` (facturas pagadas/vencidas, categorías dentro/excedidas, metas).
 
 `/v1/estado/historial` llama a `calcular` para N periodos (1..12, defecto 6) sin detalle.
+Retrocede de periodo en periodo (el día antes del inicio), no "N meses atrás":
+con corte 29–31 eso saltaba un periodo.
+
+Una categoría es **de ahorro** si entre TODOS sus programados visibles hay un
+SAVING y ningún pago/descuento; no depende de qué fechas caen en el periodo.
 
 ### 10.2 La pantalla de inicio
 

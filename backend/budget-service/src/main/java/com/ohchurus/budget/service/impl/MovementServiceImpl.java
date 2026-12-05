@@ -594,6 +594,16 @@ public class MovementServiceImpl implements MovementService {
         if (newAmount != null && newAmount.compareTo(java.math.BigDecimal.ZERO) <= 0) {
             return new ResultDTO(false, "El valor tiene que ser mayor que cero", 400);
         }
+        /* Lo que se paga con un ahorro sale de lo que HAY en el ahorro, tambien
+           al confirmar un pendiente (uno o en lote): antes solo se validaba al
+           anotar a mano y confirmando se podia dejar el ahorro en negativo. Se
+           valida antes de tocar la entidad. En lote, cada confirmacion ya ve
+           lo que saco la anterior. */
+        if (entity.getFundedFromCategoryId() != null && !Boolean.TRUE.equals(entity.getConfirmed())) {
+            ResultDTO noAlcanza = validarSaldoDelAhorro(entity.getFundedFromCategoryId(),
+                    newAmount != null ? newAmount : entity.getAmount(), null, entity.getUserId());
+            if (noAlcanza != null) return noAlcanza;
+        }
         if (newAmount != null && newAmount.compareTo(entity.getAmount()) != 0) {
             entity.setAmount(newAmount);
         }

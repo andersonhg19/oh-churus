@@ -142,8 +142,16 @@ public class EstadoDelPeriodoService {
             LocalDate ini = PeriodUtils.getStartOfPeriod(corte, referencia != null ? referencia : LocalDate.now());
             List<Linea> lineas = plan.visibles(yo);
             List<Map<String, Object>> out = new ArrayList<>();
-            for (int i = n - 1; i >= 0; i--) {
-                LocalDate desde = PeriodUtils.getStartOfPeriod(corte, ini.minusMonths(i));
+            /* Se retrocede de periodo en periodo (el dia antes del inicio cae
+               en el anterior). Con "ini menos i meses" y corte 29, 30 o 31, un
+               inicio recortado a fin de febrero saltaba un periodo entero. */
+            Deque<LocalDate> inicios = new ArrayDeque<>();
+            LocalDate cursor = ini;
+            for (int i = 0; i < n; i++) {
+                inicios.addFirst(cursor);
+                cursor = PeriodUtils.getStartOfPeriod(corte, cursor.minusDays(1));
+            }
+            for (LocalDate desde : inicios) {
                 Map<String, Object> e = calcular(yo, corte, desde, alcance, lineas, false);
                 Map<String, Object> resumen = new LinkedHashMap<>();
                 for (String k : List.of("periodStart", "periodEnd", "closed", "totals")) resumen.put(k, e.get(k));
@@ -190,7 +198,6 @@ public class EstadoDelPeriodoService {
         List<Map<String, Object>> retiros = new ArrayList<>();
         boolean tieneAsignacion;
         boolean ahorro;
-        boolean pagoOFactura;
         Map<Long, BigDecimal[]> porPersona = new LinkedHashMap<>();
         List<Map<String, Object>> elementos = new ArrayList<>();
     }
@@ -250,7 +257,7 @@ public class EstadoDelPeriodoService {
                    pasarse a la pareja por una eventualidad), si no, el del
                    programado. Sin esto, pasarle el gimnasio a Samy no cambiaba
                    lo que le tocaba a cada uno. */
-                Long pagador = pagadorDe(l, f);
+                Long pagador = PlanFinancieroService.pagadorEfectivo(l, f);
 
                 /* Responsabilidades: SIEMPRE de los dos, sobre lo que yo veo. El
                    descuento de nomina tambien es de quien lo paga: el computador
@@ -281,14 +288,13 @@ public class EstadoDelPeriodoService {
 
                 Acum c = acum(porCat, cache, l.cat().getId());
                 if (c == null) continue;
-                if (l.clase() == ScheduledKind.SAVING) c.ahorro = true;
-                else if (l.clase() != ScheduledKind.PROVISION) c.pagoOFactura = true;
                 /* Ola 7.9: lo que se paga con un ahorro (la cuota que Samy
                    aparto el mes anterior) no sale de lo del mes: ni es
                    presupuesto del mes, ni "por pagar", ni baja lo libre. Su
                    pago real lo cuenta el bloque de movimientos como pagado con
-                   el ahorro. */
-                if (l.p().getFundedFromCategoryId() != null) {
+                   el ahorro. Manda el pendiente si ya existe (se le pudo quitar
+                   o poner el ahorro solo esa vez); si no, el programado. */
+                if (PlanFinancieroService.fondoDe(f) != null) {
                     if (detalle) c.elementos.add(elemento(f));
                     continue;
                 }
@@ -425,8 +431,12 @@ public class EstadoDelPeriodoService {
             if (l.clase() == ScheduledKind.SAVING) deAhorro.add(l.cat().getId());
             else if (l.clase() != ScheduledKind.PROVISION) dePago.add(l.cat().getId());
         }
+        /* Y por TODOS sus programados, no por los que caen en este periodo:
+           una categoria con un ahorro mensual y un pago anual era "ahorro"
+           once meses y "gasto" (sin saldo) el mes del pago. Si mezcla las dos
+           cosas es una categoria de gasto, siempre. */
         for (Map.Entry<Long, Acum> e : porCat.entrySet()) {
-            if (deAhorro.contains(e.getKey()) && !dePago.contains(e.getKey())) e.getValue().ahorro = true;
+            e.getValue().ahorro = deAhorro.contains(e.getKey()) && !dePago.contains(e.getKey());
         }
 
         // --- 4. por categoria: estado, diferencia, quien --------------------
@@ -446,7 +456,7 @@ public class EstadoDelPeriodoService {
             if (!c.tieneAsignacion) c.asignado = c.planDeLineas;
             if (c.asignado.signum() == 0 && c.real.signum() == 0 && c.comprometido.signum() == 0 && c.elementos.isEmpty()
                     && c.retirado.signum() == 0) continue;
-            boolean esAhorro = c.ahorro && !c.pagoOFactura;
+            boolean esAhorro = c.ahorro;
             /* El presupuesto de la categoria se mide con lo que salio del mes:
                lo pagado con el ahorro se ensena aparte, no la "pasa". */
             BigDecimal realDelMes = c.real.subtract(c.delAhorro);
@@ -565,7 +575,9 @@ public class EstadoDelPeriodoService {
         t.put("freeNow", libreHoy);
         t.put("inAccount", enCuenta);
         t.put("paidToCards", aTarjetas);
-        t.put("executionPct", pct(totReal, totAsignado.subtract(totAhorroMeta)));
+        /* Igual que por categoria: lo pagado con el ahorro no "gasta" el
+           presupuesto del mes. */
+        t.put("executionPct", pct(totReal.subtract(totDelAhorro), totAsignado.subtract(totAhorroMeta)));
 
         Map<String, Object> cumplimiento = new LinkedHashMap<>();
         cumplimiento.put("billsTotal", facturasTotal);
@@ -596,15 +608,6 @@ public class EstadoDelPeriodoService {
     }
 
     // ========================================================================
-
-    private static Long pagadorDe(Linea l, Fecha f) {
-        if (f.movimientoId() != null) {
-            for (Movement m : l.porClave().values()) {
-                if (f.movimientoId().equals(m.getId()) && m.getUserId() != null) return m.getUserId();
-            }
-        }
-        return l.pagador();
-    }
 
     /**
      * CUANTO HAY en un ahorro al cierre del periodo: todo lo que se ha metido
@@ -655,7 +658,7 @@ public class EstadoDelPeriodoService {
         m.put("status", f.estado());
         m.put("released", f.liberado());
         m.put("kind", f.l().clase().name());
-        Long pagador = pagadorDe(f.l(), f);
+        Long pagador = PlanFinancieroService.pagadorEfectivo(f.l(), f);
         m.put("payerUserId", pagador);
         m.put("payerName", hogares.apodoDe(pagador));
         /* Ola 7.13: la clave del mes (para ajustar esa bolsa ese mes) y, en las

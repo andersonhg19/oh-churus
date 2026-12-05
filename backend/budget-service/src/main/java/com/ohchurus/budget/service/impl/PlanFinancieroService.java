@@ -80,7 +80,8 @@ public class PlanFinancieroService {
 
     /** Un programado con lo que hace falta saber de el, resuelto una vez. */
     record Linea(ScheduledMovement p, Category cat, Long pagador, ScheduledKind clase,
-                 Map<LocalDate, Movement> porClave, Map<LocalDate, BigDecimal> ajustes) {
+                 Map<LocalDate, Movement> porClave, Map<LocalDate, BigDecimal> ajustes,
+                 Set<LocalDate> omitidas) {
         boolean ingreso() { return cat != null && cat.getType() == CategoryType.INCOME; }
         boolean compartida() { return cat != null && cat.getHouseholdId() != null; }
     }
@@ -124,15 +125,24 @@ public class PlanFinancieroService {
                     id -> categorias.findByIdAndActiveTrue(id).orElse(null));
             if (c == null) continue;
             Map<LocalDate, Movement> porClave = new HashMap<>();
+            Set<LocalDate> omitidas = new HashSet<>();
             for (Movement m : movimientos.findByScheduledMovementId(p.getId())) {
                 /* Un pendiente liberado del todo queda inactivo, pero esa fecha
                    sigue existiendo en el plan: se ensena como LIBERADO. */
                 boolean liberado = m.getReleasedAmount() != null && m.getReleasedAmount().signum() > 0;
-                if (!Boolean.TRUE.equals(m.getActive()) && !liberado) continue;
-                porClave.putIfAbsent(m.getPeriodStart() != null ? m.getPeriodStart() : m.getDate(), m);
+                LocalDate clave = m.getPeriodStart() != null ? m.getPeriodStart() : m.getDate();
+                if (!Boolean.TRUE.equals(m.getActive()) && !liberado) {
+                    /* Borrado: borrar es "omitir esta vez" (guia 02 §5.3). Esa
+                       fecha no se regenera, asi que tampoco se puede seguir
+                       pidiendo: antes quedaba "por pagar" para siempre. */
+                    if (clave != null) omitidas.add(clave);
+                    continue;
+                }
+                porClave.putIfAbsent(clave, m);
             }
+            omitidas.removeAll(porClave.keySet());
             lineas.add(new Linea(p, c, ScheduledMovementServiceImpl.pagadorDe(p),
-                    ScheduledKind.de(p.getKind()), porClave, ajustes.getOrDefault(p.getId(), Map.of())));
+                    ScheduledKind.de(p.getKind()), porClave, ajustes.getOrDefault(p.getId(), Map.of()), omitidas));
         }
         return lineas;
     }
@@ -154,6 +164,10 @@ public class PlanFinancieroService {
             if (o.fecha().isBefore(desde) || o.fecha().isAfter(hasta)) continue;
             Movement m = l.porClave().get(o.clave());
             if (m == null) m = l.porClave().get(o.fecha());
+            /* Omitida (se borro su pendiente): este mes no existe en el plan.
+               Una bolsa no tiene pendientes: lo suyo es el "no aplica" (7.13). */
+            if (m == null && l.clase() != ScheduledKind.PROVISION
+                    && (l.omitidas().contains(o.clave()) || l.omitidas().contains(o.fecha()))) continue;
             BigDecimal monto = m != null && m.getAmount() != null ? m.getAmount()
                     : (l.p().getAmount() != null ? l.p().getAmount() : BigDecimal.ZERO);
             BigDecimal liberado = m != null && m.getReleasedAmount() != null ? m.getReleasedAmount() : BigDecimal.ZERO;
@@ -176,14 +190,33 @@ public class PlanFinancieroService {
         return out;
     }
 
-    /** Quien paga una fecha: el dueno de su pendiente si existe, si no el del programado. */
-    static Long pagadorEfectivo(Linea l, Fecha f) {
-        if (f.movimientoId() != null) {
-            for (Movement m : l.porClave().values()) {
-                if (f.movimientoId().equals(m.getId()) && m.getUserId() != null) return m.getUserId();
-            }
+    /** El movimiento (pendiente o pago) de una fecha, si ya existe. */
+    static Movement movimientoDe(Fecha f) {
+        if (f.movimientoId() == null) return null;
+        for (Movement m : f.l().porClave().values()) {
+            if (f.movimientoId().equals(m.getId())) return m;
         }
-        return l.pagador();
+        return null;
+    }
+
+    /**
+     * Quien paga una fecha: el dueno de su pendiente si existe (pudo pasarse a
+     * la pareja), si no el del programado. Es la UNICA definicion: la usan el
+     * estado del periodo, la quincena y las responsabilidades.
+     */
+    static Long pagadorEfectivo(Linea l, Fecha f) {
+        Movement m = movimientoDe(f);
+        return m != null && m.getUserId() != null ? m.getUserId() : l.pagador();
+    }
+
+    /**
+     * Con que ahorro se paga una fecha (o null): manda su movimiento si ya
+     * existe —a ese pendiente se le pudo quitar o poner el ahorro—, y si no,
+     * el programado.
+     */
+    static Long fondoDe(Fecha f) {
+        Movement m = movimientoDe(f);
+        return m != null ? m.getFundedFromCategoryId() : f.l().p().getFundedFromCategoryId();
     }
 
     private Map<String, Object> aMapa(Fecha f) {
@@ -202,14 +235,39 @@ public class PlanFinancieroService {
         m.put("categoryIcon", f.l().cat().getIcon());
         m.put("categoryColor", f.l().cat().getColor());
         m.put("shared", f.l().compartida());
-        m.put("payerUserId", f.l().pagador());
-        m.put("payerName", hogares.apodoDe(f.l().pagador()));
+        Long pagador = pagadorEfectivo(f.l(), f);
+        m.put("payerUserId", pagador);
+        m.put("payerName", hogares.apodoDe(pagador));
         m.put("notes", f.l().p().getNotes());
         m.put("periodKey", f.clave() != null ? f.clave().toString() : null);
         if (f.l().clase() == ScheduledKind.PROVISION) {
             m.put("baseAmount", f.base());
             m.put("adjusted", f.ajustada());
         }
+        return m;
+    }
+
+    /** Un "por pagar" anotado a mano, con la misma forma que una fecha del plan. */
+    private Map<String, Object> aMapa(Movement mov, Category cat, LocalDate hoy) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("scheduledMovementId", null);
+        m.put("movementId", mov.getId());
+        m.put("name", mov.getDescription() != null && !mov.getDescription().isBlank() ? mov.getDescription() : cat.getName());
+        m.put("date", mov.getDate().toString());
+        m.put("amount", Computables.importe(mov));
+        m.put("status", mov.getDate().isBefore(hoy) ? "VENCIDO" : "PENDIENTE");
+        m.put("released", BigDecimal.ZERO);
+        m.put("kind", ScheduledKind.PAYMENT.name());
+        m.put("income", false);
+        m.put("categoryId", cat.getId());
+        m.put("categoryName", cat.getName());
+        m.put("categoryIcon", cat.getIcon());
+        m.put("categoryColor", cat.getColor());
+        m.put("shared", cat.getHouseholdId() != null);
+        m.put("payerUserId", mov.getUserId());
+        m.put("payerName", hogares.apodoDe(mov.getUserId()));
+        m.put("notes", null);
+        m.put("periodKey", null);
         return m;
     }
 
@@ -250,15 +308,18 @@ public class PlanFinancieroService {
             LocalDate despues = pagos.higher(fin.plusDays(1));
             LocalDate finSiguiente = despues != null ? despues.minusDays(1) : fin.plusMonths(1);
 
-            Map<String, Object> actual = ventana(yo, mias, inicio, fin, hoy);
-            Map<String, Object> proxima = ventana(yo, mias, fin.plusDays(1), finSiguiente, hoy);
+            /* Las ventanas miran TODO lo que veo y se quedan, fecha por fecha,
+               con lo que pago yo: el gimnasio que esta vez se le paso a Samy
+               sale de su quincena y no de la mia. */
+            Map<String, Object> actual = ventana(yo, todas, inicio, fin, hoy);
+            Map<String, Object> proxima = ventana(yo, todas, fin.plusDays(1), finSiguiente, hoy);
 
             // Lo que quedo sin confirmar de antes de esta quincena.
             List<Map<String, Object>> deAntes = new ArrayList<>();
-            for (Linea l : mias) {
+            for (Linea l : todas) {
                 if (l.ingreso() || l.clase() == ScheduledKind.PROVISION) continue;
                 for (Fecha f : fechas(l, inicio.minusDays(90), inicio.minusDays(1), hoy)) {
-                    if ("VENCIDO".equals(f.estado())) deAntes.add(aMapa(f));
+                    if ("VENCIDO".equals(f.estado()) && yo.equals(pagadorEfectivo(l, f))) deAntes.add(aMapa(f));
                 }
             }
 
@@ -270,7 +331,7 @@ public class PlanFinancieroService {
             r.put("next", proxima);
             r.put("overdueFromBefore", deAntes);
             r.put("installments", cuotas(mias, hoy));
-            r.put("alerts", alertas(mias, hoy, actual));
+            r.put("alerts", alertas(yo, todas, hoy, actual));
             return new ResultDTO(r);
         } catch (Exception e) {
             log.error("Error building quincena for user {}: {}", yo, e.getMessage(), e);
@@ -279,15 +340,16 @@ public class PlanFinancieroService {
     }
 
     /** El plan de una ventana de fechas: lo que entra, lo que sale y lo que queda. */
-    private Map<String, Object> ventana(Long yo, List<Linea> mias, LocalDate inicio, LocalDate fin, LocalDate hoy) {
+    private Map<String, Object> ventana(Long yo, List<Linea> lineas, LocalDate inicio, LocalDate fin, LocalDate hoy) {
         List<Fecha> ingresos = new ArrayList<>(), descuentos = new ArrayList<>(), pagos = new ArrayList<>(),
                 ahorro = new ArrayList<>(), provisiones = new ArrayList<>(), delAhorro = new ArrayList<>();
-        for (Linea l : mias) {
+        for (Linea l : lineas) {
             for (Fecha f : fechas(l, inicio, fin, hoy)) {
+                if (!yo.equals(pagadorEfectivo(l, f))) continue;
                 if (l.ingreso()) ingresos.add(f);
                 /* Ola 7.9: lo que se paga con un ahorro ya salio de la quincena
                    en que se aparto; no vuelve a salir de esta. */
-                else if (l.p().getFundedFromCategoryId() != null) delAhorro.add(f);
+                else if (fondoDe(f) != null) delAhorro.add(f);
                 else switch (l.clase()) {
                     case DEDUCTION -> descuentos.add(f);
                     case SAVING -> ahorro.add(f);
@@ -302,7 +364,23 @@ public class PlanFinancieroService {
         BigDecimal bruto = suma(ingresos);
         BigDecimal desc = suma(descuentos);
         BigDecimal efectivo = bruto.subtract(desc);
-        BigDecimal obligaciones = suma(pagos);
+        /* Mis "por pagar" anotados a mano (sin programado) tambien son una
+           obligacion de la ventana: el estado del periodo ya los restaba de lo
+           libre y la quincena no. Lo que se pagara con un ahorro, no. */
+        BigDecimal aMano = BigDecimal.ZERO;
+        Map<Long, BigDecimal> aManoPorCategoria = new LinkedHashMap<>();
+        List<Map<String, Object>> aManoItems = new ArrayList<>();
+        Map<Long, Category> cache = new HashMap<>();
+        for (Movement m : movimientos.findByUserIdAndDateBetweenAndConfirmedFalseAndActiveTrue(yo, inicio, fin)) {
+            if (!Computables.suma(m) || m.getScheduledMovementId() != null || m.getFundedFromCategoryId() != null) continue;
+            Category cat = cache.computeIfAbsent(m.getCategoryId(), id -> categorias.findById(id).orElse(null));
+            if (cat == null || cat.getType() == CategoryType.INCOME) continue;
+            BigDecimal monto = Computables.importe(m);
+            aMano = aMano.add(monto);
+            aManoPorCategoria.merge(m.getCategoryId(), monto, BigDecimal::add);
+            aManoItems.add(aMapa(m, cat, hoy));
+        }
+        BigDecimal obligaciones = suma(pagos).add(aMano);
         BigDecimal ahorrado = suma(ahorro);
         BigDecimal separado = suma(provisiones);
 
@@ -315,7 +393,6 @@ public class PlanFinancieroService {
         LocalDate hastaHoy = hoy.isBefore(fin) ? hoy : fin;
         BigDecimal otrosGastos = BigDecimal.ZERO, otrosIngresos = BigDecimal.ZERO;
         Map<Long, BigDecimal> gastoPorCategoria = new LinkedHashMap<>();
-        Map<Long, Category> cache = new HashMap<>();
         if (!hastaHoy.isBefore(inicio)) {
             for (Movement m : movimientos.findByUserIdAndDateBetweenAndConfirmedTrueAndActiveTrue(yo, inicio, hastaHoy)) {
                 if (!Computables.suma(m) || m.getScheduledMovementId() != null || m.getFundedFromCategoryId() != null) continue;
@@ -336,7 +413,10 @@ public class PlanFinancieroService {
         provisiones.forEach(f -> separadoPorCategoria.merge(f.l().p().getCategoryId(), nz(f.monto()), BigDecimal::add));
         BigDecimal separadoQueda = BigDecimal.ZERO;
         for (Map.Entry<Long, BigDecimal> e : separadoPorCategoria.entrySet()) {
-            separadoQueda = separadoQueda.add(e.getValue().subtract(gastoPorCategoria.getOrDefault(e.getKey(), BigDecimal.ZERO)).max(BigDecimal.ZERO));
+            /* Una compra de la bolsa que quedo "por pagar" tambien la consume
+               (igual que en el estado del periodo): si no, se restaba dos veces. */
+            separadoQueda = separadoQueda.add(e.getValue().subtract(gastoPorCategoria.getOrDefault(e.getKey(), BigDecimal.ZERO))
+                    .subtract(aManoPorCategoria.getOrDefault(e.getKey(), BigDecimal.ZERO)).max(BigDecimal.ZERO));
         }
         List<Map<String, Object>> otrosPorCategoria = new ArrayList<>();
         gastoPorCategoria.entrySet().stream().sorted(Map.Entry.<Long, BigDecimal>comparingByValue().reversed()).forEach(e -> {
@@ -374,7 +454,10 @@ public class PlanFinancieroService {
         v.put("tight", queda.signum() < 0);
         v.put("incomeItems", ingresos.stream().map(this::aMapa).collect(Collectors.toList()));
         v.put("deductionItems", descuentos.stream().map(this::aMapa).collect(Collectors.toList()));
-        v.put("paymentItems", pagos.stream().map(this::aMapa).collect(Collectors.toList()));
+        List<Map<String, Object>> porPagar = pagos.stream().map(this::aMapa).collect(Collectors.toList());
+        porPagar.addAll(aManoItems);
+        porPagar.sort(Comparator.comparing(m -> String.valueOf(m.get("date"))));
+        v.put("paymentItems", porPagar);
         v.put("savingItems", ahorro.stream().map(this::aMapa).collect(Collectors.toList()));
         v.put("provisionItems", provisiones.stream().map(this::aMapa).collect(Collectors.toList()));
         /* Ola 7.9: lo que se paga con un ahorro se ve, pero no resta de lo que queda. */
@@ -392,10 +475,23 @@ public class PlanFinancieroService {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Linea l : mias) {
             if (l.p().getEndDate() == null || l.ingreso()) continue;
-            if (l.p().getEndDate().isBefore(hoy)) continue;
-            List<Fecha> todas = fechas(l, l.p().getStartDate(), l.p().getEndDate(), hoy);
-            List<Fecha> faltan = todas.stream().filter(f -> !"PAGADO".equals(f.estado())).collect(Collectors.toList());
-            long pagadas = todas.size() - faltan.size();
+            /* Unos dias de margen: con "dia habil anterior" la primera cuota
+               puede caer antes del ancla, y con "siguiente", la ultima despues
+               del fin. Sin el margen esa cuota no existia para la deuda. */
+            List<Fecha> todas = fechas(l, l.p().getStartDate().minusDays(3), l.p().getEndDate().plusDays(3), hoy);
+            /* Falta lo que ni se pago ni se libero (lo liberado ya no se debe). */
+            List<Fecha> faltan = todas.stream()
+                    .filter(f -> !"PAGADO".equals(f.estado()) && !"LIBERADO".equals(f.estado()))
+                    .collect(Collectors.toList());
+            if (l.p().getEndDate().isBefore(hoy)) {
+                /* Ya paso su fecha de fin. Sigue siendo deuda SOLO si le queda
+                   un pendiente de verdad sin pagar (la ultima cuota atrasada);
+                   antes desaparecia el dia despues del fin aunque se debiera.
+                   Las fechas viejas que nunca tuvieron pendiente no cuentan. */
+                faltan = faltan.stream().filter(f -> f.movimientoId() != null).collect(Collectors.toList());
+                if (faltan.isEmpty()) continue;
+            }
+            long pagadas = todas.stream().filter(f -> "PAGADO".equals(f.estado())).count();
             Map<String, Object> c = new LinkedHashMap<>();
             c.put("scheduledMovementId", l.p().getId());
             c.put("name", l.p().getName());
@@ -441,21 +537,25 @@ public class PlanFinancieroService {
         };
     }
 
-    private List<Map<String, Object>> alertas(List<Linea> mias, LocalDate hoy, Map<String, Object> actual) {
+    private List<Map<String, Object>> alertas(Long yo, List<Linea> lineas, LocalDate hoy, Map<String, Object> actual) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Linea l : mias) {
+        for (Linea l : lineas) {
             /* El descuento de nomina lo cobra la empresa sola: avisar que
                "vencio" asusta por algo que nadie tiene que hacer. */
             if (l.ingreso() || l.clase() == ScheduledKind.PROVISION || l.clase() == ScheduledKind.DEDUCTION) continue;
             for (Fecha f : fechas(l, hoy.minusDays(60), hoy.plusDays(DIAS_DE_AVISO), hoy)) {
+                /* Avisa a quien paga ESTA fecha (pudo pasarse a la pareja). */
+                if (!yo.equals(pagadorEfectivo(l, f))) continue;
                 if ("VENCIDO".equals(f.estado())) {
                     out.add(alerta("VENCIDO", f.l().p().getName() + " vencio el " + f.fecha(), f));
                 } else if (!"PAGADO".equals(f.estado()) && !"LIBERADO".equals(f.estado()) && !f.fecha().isBefore(hoy)) {
                     out.add(alerta("PROXIMO", f.l().p().getName() + " vence el " + f.fecha(), f));
                 }
             }
-            if (l.p().getEndDate() != null && !l.p().getEndDate().isBefore(hoy)) {
-                long faltan = fechas(l, hoy, l.p().getEndDate(), hoy).size();
+            if (yo.equals(l.pagador()) && l.p().getEndDate() != null && !l.p().getEndDate().isBefore(hoy)) {
+                /* Cuotas que de verdad faltan: lo pagado y lo liberado no. */
+                long faltan = fechas(l, hoy, l.p().getEndDate().plusDays(3), hoy).stream()
+                        .filter(f -> !"PAGADO".equals(f.estado()) && !"LIBERADO".equals(f.estado())).count();
                 if (faltan > 0 && faltan <= 2) {
                     Map<String, Object> a = new LinkedHashMap<>();
                     a.put("type", "CUOTA_TERMINA");
@@ -600,12 +700,13 @@ public class PlanFinancieroService {
             int dia = diaDeCorte != null ? diaDeCorte : 1;
             int n = Math.max(1, Math.min(periodos, 12));
             LocalDate hoy = LocalDate.now();
-            List<Linea> mias = visibles(yo).stream().filter(l -> yo.equals(l.pagador())).collect(Collectors.toList());
+            List<Linea> todas = visibles(yo);
+            List<Linea> mias = todas.stream().filter(l -> yo.equals(l.pagador())).collect(Collectors.toList());
             List<Map<String, Object>> out = new ArrayList<>();
             LocalDate inicio = PeriodUtils.getStartOfPeriod(dia, hoy);
             for (int i = 0; i < n; i++) {
                 LocalDate fin = PeriodUtils.getEndOfPeriod(dia, inicio);
-                Map<String, Object> v = ventana(yo, mias, inicio, fin, hoy);
+                Map<String, Object> v = ventana(yo, todas, inicio, fin, hoy);
                 v.keySet().removeIf(k -> k.endsWith("Items"));
                 List<String> terminan = new ArrayList<>();
                 BigDecimal libera = BigDecimal.ZERO;

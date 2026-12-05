@@ -199,7 +199,7 @@ public class DeudasService {
         if (!yo.equals(linea.pagador()) && !linea.compartida()) {
             return new ResultDTO(false, "Debt not found", 404);
         }
-        List<PlanFinancieroService.Fecha> faltan = plan.fechas(linea, linea.p().getStartDate(), linea.p().getEndDate(), hoy)
+        List<PlanFinancieroService.Fecha> faltan = plan.fechas(linea, linea.p().getStartDate().minusDays(3), linea.p().getEndDate().plusDays(3), hoy)
                 .stream().filter(f -> !"PAGADO".equals(f.estado()) && !"LIBERADO".equals(f.estado())).toList();
         if (faltan.isEmpty()) return new ResultDTO(false, "Ya no quedan cuotas por pagar", 400);
         PlanFinancieroService.Fecha ultima = faltan.get(faltan.size() - 1);

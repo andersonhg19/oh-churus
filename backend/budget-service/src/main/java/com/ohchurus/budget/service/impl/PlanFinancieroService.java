@@ -120,13 +120,26 @@ public class PlanFinancieroService {
                 ajustes.computeIfAbsent(a.getScheduledMovementId(), k -> new HashMap<>()).put(a.getPeriodKey(), a.getAmount());
             }
         }
+        /* Todo en lote: antes eran dos consultas por programado (sus
+           movimientos y su categoria) en cada calculo del estado. */
+        Set<Long> idsDeCategoria = new HashSet<>();
+        lista.forEach(p -> { if (p.getCategoryId() != null) idsDeCategoria.add(p.getCategoryId()); });
+        for (Category c : categorias.findAllById(idsDeCategoria)) {
+            if (Boolean.TRUE.equals(c.getActive())) cache.put(c.getId(), c);
+        }
+        Map<Long, List<Movement>> deCadaProgramado = new HashMap<>();
+        if (!lista.isEmpty()) {
+            for (Movement m : movimientos.findByScheduledMovementIdIn(
+                    lista.stream().map(ScheduledMovement::getId).toList())) {
+                deCadaProgramado.computeIfAbsent(m.getScheduledMovementId(), k -> new ArrayList<>()).add(m);
+            }
+        }
         for (ScheduledMovement p : lista) {
-            Category c = cache.computeIfAbsent(p.getCategoryId(),
-                    id -> categorias.findByIdAndActiveTrue(id).orElse(null));
+            Category c = cache.get(p.getCategoryId());
             if (c == null) continue;
             Map<LocalDate, Movement> porClave = new HashMap<>();
             Set<LocalDate> omitidas = new HashSet<>();
-            for (Movement m : movimientos.findByScheduledMovementId(p.getId())) {
+            for (Movement m : deCadaProgramado.getOrDefault(p.getId(), List.of())) {
                 /* Un pendiente liberado del todo queda inactivo, pero esa fecha
                    sigue existiendo en el plan: se ensena como LIBERADO. */
                 boolean liberado = m.getReleasedAmount() != null && m.getReleasedAmount().signum() > 0;

@@ -16,6 +16,13 @@
 # hilos de lo que ahorra.
 # ---------------------------------------------------------------------------
 
+# Logs con tope: sin esto un servicio ruidoso llena el disco poco a poco.
+x-logs: &logs
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 networks:
   oh-churus-network:
     driver: bridge
@@ -27,9 +34,10 @@ services:
   # ==================== DATABASE ====================
   postgres:
     image: postgres:14
+    logging: *logs
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-OhChurus2026}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD en el .env}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -47,10 +55,11 @@ services:
   # ==================== INFRASTRUCTURE ====================
   discovery-service:
     image: oh-churus-discovery
+    logging: *logs
     build:
       context: ./backend/discovery-service
     ports:
-      - "8760:8760"
+      - "127.0.0.1:8760:8760"
     mem_limit: 384m
     environment:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -Xss512k -XX:+UseSerialGC"
@@ -64,10 +73,11 @@ services:
 
   gateway-service:
     image: oh-churus-gateway
+    logging: *logs
     build:
       context: ./backend/gateway-service
     ports:
-      - "8820:8820"
+      - "127.0.0.1:8820:8820"
     depends_on:
       discovery-service:
         condition: service_healthy
@@ -80,6 +90,7 @@ services:
   # ==================== MICROSERVICES ====================
   auth-service:
     image: oh-churus-auth
+    logging: *logs
     build:
       context: ./backend/auth-service
     ports:
@@ -93,8 +104,8 @@ services:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -Xss512k -XX:+UseSerialGC"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-OhChurus2026}
-      SECRET: ${SECRET:-ohchurus@secret.key}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD en el .env}
+      SECRET: ${SECRET:?definir SECRET en el .env (32 bytes o mas)}
       EXP_TIME: ${EXP_TIME:-864000000}
     mem_limit: 448m
     networks:
@@ -107,6 +118,7 @@ services:
 
   budget-service:
     image: oh-churus-budget
+    logging: *logs
     build:
       context: ./backend/budget-service
     ports:
@@ -120,8 +132,8 @@ services:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -Xss512k -XX:+UseSerialGC"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/budget_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-OhChurus2026}
-      SECRET: ${SECRET:-ohchurus@secret.key}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD en el .env}
+      SECRET: ${SECRET:?definir SECRET en el .env (32 bytes o mas)}
     mem_limit: 512m
     networks:
       - oh-churus-network
@@ -134,13 +146,14 @@ services:
   # ==================== FRONTEND ====================
   frontend:
     image: oh-churus-frontend
+    logging: *logs
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        EXPO_PUBLIC_API_URL: ${API_URL:-http://192.168.1.9:8820}
+        EXPO_PUBLIC_API_URL: ${API_URL:-http://localhost:8820}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - gateway-service
     networks:

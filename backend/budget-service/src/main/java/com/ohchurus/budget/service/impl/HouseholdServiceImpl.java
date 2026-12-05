@@ -55,11 +55,14 @@ public class HouseholdServiceImpl {
                     .role("OWNER")
                     .active(true)
                     .build();
-            memberRepository.save(owner);
+            memberRepository.save(owner); olvidarApodos();
 
             log.info("Household created: id={}, name={}, owner={}", household.getId(), name, ownerUserId);
             return new ResultDTO(household);
         } catch (Exception e) {
+            /* Sin esto, si falla el miembro OWNER el hogar ya guardado se
+               confirma igual y queda un hogar sin dueno. */
+            com.ohchurus.budget.util.Transacciones.revertir();
             log.error("Error creating household: {}", e.getMessage(), e);
             return new ResultDTO(false, "Error creating household", 500);
         }
@@ -92,6 +95,7 @@ public class HouseholdServiceImpl {
             }
             return addMember(householdId, invitado);
         } catch (Exception e) {
+            com.ohchurus.budget.util.Transacciones.revertir();
             log.error("Error inviting by email: {}", e.getMessage(), e);
             return new ResultDTO(false, "Error adding member", 500);
         }
@@ -126,10 +130,11 @@ public class HouseholdServiceImpl {
                     .role("MEMBER")
                     .active(true)
                     .build();
-            memberRepository.save(member);
+            memberRepository.save(member); olvidarApodos();
             log.info("Member added: household={}, user={}", householdId, userId);
             return new ResultDTO(member);
         } catch (Exception e) {
+            com.ohchurus.budget.util.Transacciones.revertir();
             log.error("Error adding member: {}", e.getMessage(), e);
             return new ResultDTO(false, "Error adding member", 500);
         }
@@ -155,10 +160,11 @@ public class HouseholdServiceImpl {
                 return new ResultDTO(false, "Cannot remove the household owner", 400);
             }
             member.get().setActive(false);
-            memberRepository.save(member.get());
+            memberRepository.save(member.get()); olvidarApodos();
             limpiarRastroDelExpulsado(householdId, userId);
             return new ResultDTO(true, meSalgo ? "Saliste del nucleo familiar" : "Member removed", 0);
         } catch (Exception e) {
+            com.ohchurus.budget.util.Transacciones.revertir();
             log.error("Error removing member: {}", e.getMessage(), e);
             return new ResultDTO(false, "Error removing member", 500);
         }
@@ -256,6 +262,7 @@ public class HouseholdServiceImpl {
             }).collect(Collectors.toList());
             return new ResultDTO(result);
         } catch (Exception e) {
+            log.error("Error getting households: {}", e.getMessage(), e);
             return new ResultDTO(false, "Error getting households", 500);
         }
     }
@@ -276,9 +283,10 @@ public class HouseholdServiceImpl {
             if (!puede) return new ResultDTO(false, "Household not found", 404);
             HouseholdMember m = objetivo.get();
             m.setDisplayName(apodo != null && !apodo.isBlank() ? apodo.trim() : null);
-            memberRepository.save(m);
+            memberRepository.save(m); olvidarApodos();
             return new ResultDTO(true, "OK", 0);
         } catch (Exception e) {
+            com.ohchurus.budget.util.Transacciones.revertir();
             log.error("Error setting display name: {}", e.getMessage(), e);
             return new ResultDTO(false, "Error setting display name", 500);
         }
@@ -291,10 +299,40 @@ public class HouseholdServiceImpl {
     @Transactional(readOnly = true)
     public String apodoDe(Long userId) {
         if (userId == null) return null;
-        return memberRepository.findByUserIdAndActiveTrue(userId).stream()
+        /* Una peticion del estado pregunta el apodo una vez por cada fecha,
+           pendiente y persona: se recuerda durante ESA peticion (fuera de una
+           peticion web, como en un proceso programado, no se recuerda nada). */
+        java.util.Map<Long, String> recordados = apodosDeEstaPeticion();
+        if (recordados != null && recordados.containsKey(userId)) return recordados.get(userId);
+        String apodo = memberRepository.findByUserIdAndActiveTrue(userId).stream()
                 .map(HouseholdMember::getDisplayName)
                 .filter(n -> n != null && !n.isBlank())
                 .findFirst().orElse(null);
+        if (recordados != null) recordados.put(userId, apodo);
+        return apodo;
+    }
+
+    private static final String APODOS = HouseholdServiceImpl.class.getName() + ".apodos";
+
+    /** Tras cambiar un miembro, lo recordado en esta peticion ya no vale. */
+    private static void olvidarApodos() {
+        org.springframework.web.context.request.RequestAttributes peticion =
+                org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (peticion != null) {
+            peticion.removeAttribute(APODOS, org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static java.util.Map<Long, String> apodosDeEstaPeticion() {
+        org.springframework.web.context.request.RequestAttributes peticion =
+                org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (peticion == null) return null;
+        Object guardado = peticion.getAttribute(APODOS, org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST);
+        if (guardado instanceof java.util.Map<?, ?> mapa) return (java.util.Map<Long, String>) mapa;
+        java.util.Map<Long, String> nuevo = new java.util.HashMap<>();
+        peticion.setAttribute(APODOS, nuevo, org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST);
+        return nuevo;
     }
 
     /** Los ids de las personas con las que comparto algun hogar (yo incluido). */

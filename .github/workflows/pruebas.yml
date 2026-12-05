@@ -165,8 +165,15 @@ jobs:
         working-directory: backend
         run: mvn -B -DskipTests package
 
+      # El compose ya no trae clave ni secreto por defecto (el repositorio es
+      # publico): el CI se inventa unos de usar y tirar en un .env efimero.
       - name: Levantar el stack
-        run: docker compose up -d --build postgres discovery-service gateway-service auth-service budget-service
+        run: |
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "SECRET=$(openssl rand -hex 32)"
+          } > .env
+          docker compose up -d --build postgres discovery-service gateway-service auth-service budget-service
 
       # Nada de "sleep 90 y crucemos los dedos": se pregunta por la salud de cada
       # servicio A TRAVES del gateway, que es justo lo que Karate va a usar. Si

@@ -480,10 +480,12 @@ class AislamientoEntreUsuariosTest {
     class NucleoFamiliar {
 
         @Test
-        @DisplayName("no puede meterse solo en el hogar de Ana")
+        @DisplayName("no puede meterse solo en el hogar de Ana (add-member ya no existe; invite exige ser el dueno)")
         void autoinvitarse() throws Exception {
             atacar("/v1/household/add-member",
                     "{\"householdId\":" + hogarDeAna + ",\"userId\":" + BRUNO + "}");
+            atacar("/v1/household/invite",
+                    "{\"householdId\":" + hogarDeAna + ",\"email\":\"bruno@ohchurus.com\"}");
             assertThat(miembros.existsByHouseholdIdAndUserIdAndActiveTrue(hogarDeAna, BRUNO))
                     .as("Bruno entro en el hogar de Ana y ve todas sus finanzas compartidas")
                     .isFalse();

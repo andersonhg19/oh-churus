@@ -77,31 +77,4 @@ class UserMapperImplTest {
         }
     }
 
-    @Nested
-    @DisplayName("toEntity")
-    class ToEntityTests {
-
-        @Test
-        @DisplayName("Should map valid DTO to User entity correctly")
-        void shouldMapValidDTOToEntity() {
-            when(modelMapper.map(testResultDTO, User.class)).thenReturn(testUser);
-
-            User result = userMapper.toEntity(testResultDTO);
-
-            assertNotNull(result);
-            assertEquals(1L, result.getId());
-            assertEquals("Test User", result.getName());
-            assertEquals("test@ohchurus.com", result.getEmail());
-            verify(modelMapper).map(testResultDTO, User.class);
-        }
-
-        @Test
-        @DisplayName("Should return null when DTO is null")
-        void shouldReturnNullWhenDTOIsNull() {
-            User result = userMapper.toEntity(null);
-
-            assertNull(result);
-            verify(modelMapper, never()).map(any(), any(Class.class));
-        }
-    }
 }

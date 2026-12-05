@@ -85,6 +85,15 @@ Exportar a Excel se queda.
   pendiente a quien lo paga esta vez y ve los "por pagar" a mano, una deuda
   vencida con cuota sin pagar sigue siendo deuda, y el historial con corte
   29–31 no se salta periodos. Pruebas: `LaAuditoriaFinancieraTest`.
+- **Auditoría 2026-12-05, segundo lote** (backend, sin cambio de producto) —
+  seguridad y limpieza: la semilla de budget ya no lleva datos de la familia
+  (solo el usuario demo); no hay clave de base ni secreto JWT por defecto
+  (`SECRET` obligatorio y de 32 bytes o más); las cuentas semilla solo se crean
+  con su `SEED_*_PASSWORD`; todos los puertos del compose en `127.0.0.1`; se
+  retiró `/household/add-member` (meter a alguien por su id, sin pantalla: se
+  invita por correo); el plan lee movimientos y categorías en lote; índices
+  nuevos (V24); `open-in-view` apagado en budget; contenedores de auth y budget
+  sin root.
 - **7.13** — la plata por separar (mercado, carro) se ve en "Por pagar" con
   "quedan X de Y" y se cambia solo un mes: otro valor, "no aplica" o deshacer.
   Antes solo se podía editar el programado, y eso cambiaba todos los meses.

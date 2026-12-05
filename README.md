@@ -168,17 +168,19 @@ fasting-service ni frontend**: usa el de la raiz.
    ```properties
    POSTGRES_USER=postgres
    POSTGRES_PASSWORD=cambia-esto
-   SECRET=cambia-esta-clave-de-firma
+   # 32 bytes o mas; por ejemplo: openssl rand -hex 32
+   SECRET=cambia-esta-clave-de-firma-por-una-de-32-bytes-o-mas
    EXP_TIME=864000000
    # URL que el build del frontend empotra para llamar al gateway.
    # localhost sirve para el navegador del mismo equipo; para probar en el
-   # movil pon la IP de tu WiFi (por ejemplo http://192.168.1.9:8820).
+   # movil pon la IP de tu WiFi (por ejemplo http://<ip-de-tu-equipo>:8820).
    API_URL=http://localhost:8820
    ```
 
-   Todas tienen valor por defecto en el compose, asi que arranca igual sin
-   `.env`, pero entonces la clave de firma del JWT es publica. Para algo mas que
-   una prueba de cinco minutos, ponlas.
+   `POSTGRES_PASSWORD` y `SECRET` son obligatorias: el compose no arranca sin
+   ellas y los servicios no aceptan un `SECRET` de menos de 32 bytes (el
+   repositorio es publico, asi que no hay valores por defecto). El compose
+   publica los puertos solo en `127.0.0.1`.
 
 2. **Levanta:**
 
@@ -249,19 +251,20 @@ tu WiFi, no `localhost`).
 
 ### 4.3 Datos semilla
 
-La primera vez que arrancan contra una base vacia, los servicios siembran datos
-de demo (`app.seed-data-enabled=true`, y solo si la tabla esta vacia):
+La primera vez que arrancan contra una base vacia, los servicios pueden sembrar
+cuentas de demo (`app.seed-data-enabled=true`, y solo si la tabla esta vacia).
+Ninguna tiene clave por defecto: cada cuenta se crea solo si su variable esta
+definida en el `.env`.
 
-| Correo | Contrasena por defecto | Dia de corte |
+| Correo | Variable con la clave | Dia de corte |
 |---|---|---|
-| `admin@ohchurus.com` | `Admin123!` (`SEED_ADMIN_PASSWORD`) | 1 |
-| `demo@ohchurus.com` | `Demo123!` (`SEED_DEMO_PASSWORD`) | 1 |
-| `anderson@ohchurus.com` | `Admin123!` (`SEED_ANDERSON_PASSWORD`) | 28 |
-| `samy@ohchurus.com` | `Samy123!` (`SEED_SAMY_PASSWORD`) | 28 |
+| `admin@ohchurus.com` | `SEED_ADMIN_PASSWORD` | 1 |
+| `demo@ohchurus.com` | `SEED_DEMO_PASSWORD` | 1 |
+| `anderson@ohchurus.com` | `SEED_ANDERSON_PASSWORD` | 28 |
+| `samy@ohchurus.com` | `SEED_SAMY_PASSWORD` | 28 |
 
-`budget-service` siembra ademas un arbol de categorias y un hogar de ejemplo, y
-`fasting-service` un plan 16:8. Para arrancar sin nada de esto:
-`-Dapp.seed-data-enabled=false`.
+`budget-service` siembra ademas el arbol de categorias del usuario demo (datos
+inventados). Para arrancar sin nada de esto: `-Dapp.seed-data-enabled=false`.
 
 ---
 

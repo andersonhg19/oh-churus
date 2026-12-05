@@ -85,7 +85,7 @@ class ContratoDeErroresTest {
         @Test
         @DisplayName("campo con tipo incorrecto")
         void tipoIncorrecto() throws Exception {
-            exigeContrato("/v1/household/add-member",
+            exigeContrato("/v1/household/remove-member",
                     "{\"householdId\":\"no-soy-un-numero\",\"userId\":2}", "'householdId'");
         }
 

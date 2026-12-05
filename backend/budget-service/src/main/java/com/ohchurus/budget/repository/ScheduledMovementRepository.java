@@ -21,14 +21,6 @@ public interface ScheduledMovementRepository extends JpaRepository<ScheduledMove
     List<ScheduledMovement> findByUserIdAndActiveTrue(Long userId);
 
     @Query("SELECT s FROM ScheduledMovement s WHERE s.active = true " +
-            "AND s.userId = :userId " +
-            "AND s.startDate <= :endDate " +
-            "AND (s.endDate IS NULL OR s.endDate >= :startDate)")
-    List<ScheduledMovement> findActiveInPeriod(@Param("userId") Long userId,
-                                                @Param("startDate") LocalDate startDate,
-                                                @Param("endDate") LocalDate endDate);
-
-    @Query("SELECT s FROM ScheduledMovement s WHERE s.active = true " +
             "AND (:userId IS NULL OR s.userId = :userId) " +
             "AND (:categoryId IS NULL OR s.categoryId = :categoryId) " +
             "AND (:frequency IS NULL OR s.frequency = :frequency)")

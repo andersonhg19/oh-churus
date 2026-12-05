@@ -35,22 +35,18 @@ public class HouseholdController {
         return ResponseEntity.ok(householdService.create(body.getName(), userId));
     }
 
-    /* En add-member y remove-member el userId del cuerpo es el MIEMBRO objetivo
-       —a quien se invita o se saca—, no quien llama. Ese si viene del cliente.
-       Quien llama sale del token y el servicio exige que sea el OWNER. */
-    @PostMapping(value = "/add-member", produces = "application/json")
-    public ResponseEntity<ResultDTO> addMember(@Valid @RequestBody MiembroHogarDTO body) {
-        return ResponseEntity.ok(householdService.addMember(body.getHouseholdId(), body.getUserId()));
-    }
-
     /* Invitar por correo. El id del invitado lo resuelve el servidor: la
        pantalla pedia el id de fila de la base de datos y nadie conoce el suyo.
-       add-member sigue existiendo para lo que ya lo usa. */
+       (Auditoria 2026-12-05: se retiro /add-member, que metia a alguien por su
+       id de fila sin pasar por el correo; ninguna pantalla lo usaba.) */
     @PostMapping(value = "/invite", produces = "application/json")
     public ResponseEntity<ResultDTO> invite(@Valid @RequestBody InvitacionPorCorreoDTO body) {
         return ResponseEntity.ok(householdService.invitarPorCorreo(body.getHouseholdId(), body.getEmail()));
     }
 
+    /* En remove-member y display-name el userId del cuerpo es el MIEMBRO
+       objetivo, no quien llama. Quien llama sale del token y el servicio exige
+       que sea el OWNER (o el propio miembro, para su apodo). */
     @PostMapping(value = "/remove-member", produces = "application/json")
     public ResponseEntity<ResultDTO> removeMember(@Valid @RequestBody MiembroHogarDTO body) {
         return ResponseEntity.ok(householdService.removeMember(body.getHouseholdId(), body.getUserId()));

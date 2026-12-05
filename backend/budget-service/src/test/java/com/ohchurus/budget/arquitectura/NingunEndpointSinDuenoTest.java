@@ -123,12 +123,7 @@ class NingunEndpointSinDuenoTest {
                 "/v1/estado/periodo"));
         EXENTAS.put("/v1/household/create", new Exencion(
                 "crea un hogar nuevo cuyo OWNER es quien llama; no toca nada existente", null));
-
-        // --- Reciben un id ajeno, pero por la MISMA puerta que una ruta de la matriz ---
-        EXENTAS.put("/v1/household/invite", new Exencion(
-                "invitar por correo resuelve el id y delega en addMember: misma exigencia "
-                        + "de ser OWNER del hogar, comprobada en el mismo metodo",
-                "/v1/household/add-member"));
+        // /v1/household/invite ya tiene su caso en la matriz (autoinvitarse).
     }
 
     /**

@@ -65,7 +65,6 @@ public class MovementServiceImpl implements MovementService {
 
     @Override
     public ResultDTO saveAndUpdate(MovementSaveDTO dto) {
-        categoryCacheTL.remove();
         try {
             boolean isUpdate = dto.getId() != null;
             return isUpdate ? updateMovement(dto) : createMovement(dto);
@@ -377,7 +376,6 @@ public class MovementServiceImpl implements MovementService {
     @Override
     @Transactional(readOnly = true)
     public ResultDTO getById(Long id) {
-        categoryCacheTL.remove();
         Optional<Movement> movement = movementRepository.findByIdAndActiveTrue(id);
         if (movement.isEmpty() || !puedoTocar(movement.get())) {
             return new ResultDTO(false, "Movement not found", 404);
@@ -388,7 +386,6 @@ public class MovementServiceImpl implements MovementService {
     @Override
     @Transactional(readOnly = true)
     public ResultDTO getAll(MovementFilterDTO filter) {
-        categoryCacheTL.remove();
         Pageable pageable = PageRequest.of(filter.getPage(), filter.getSize(), Sort.by("date").descending());
 
         List<Long> householdIds = filter.getUserId() != null
@@ -408,9 +405,10 @@ public class MovementServiceImpl implements MovementService {
                     filter.getConfirmed(), pageable);
         }
 
+        Map<Long, Category> categoriasVistas = new HashMap<>();
         List<ResultMovementDTO> list = page.getContent().stream()
                 .map(movementMapper::toResultDTO)
-                .map(this::enrichWithCategory)
+                .map(dto -> enrichWithCategory(dto, categoriasVistas))
                 .collect(Collectors.toList());
 
         Map<String, Object> response = new HashMap<>();
@@ -582,7 +580,6 @@ public class MovementServiceImpl implements MovementService {
 
     @Override
     public ResultDTO confirmWithAmount(Long id, java.math.BigDecimal newAmount) {
-        categoryCacheTL.remove();
         Optional<Movement> movement = movementRepository.findByIdAndActiveTrue(id);
         if (movement.isEmpty() || !puedoTocar(movement.get())) {
             return new ResultDTO(false, "Movement not found", 404);
@@ -616,15 +613,15 @@ public class MovementServiceImpl implements MovementService {
     @Override
     @Transactional(readOnly = true)
     public ResultDTO getByPeriod(Long userId, LocalDate startDate, LocalDate endDate) {
-        categoryCacheTL.remove();
         List<Long> hIds = householdService.getHouseholdIds(userId);
         List<Movement> movements = !hIds.isEmpty()
                 ? movementRepository.findHouseholdByPeriod(userId, hIds, startDate, endDate)
                 : movementRepository.findByUserIdAndDateBetweenAndActiveTrue(userId, startDate, endDate);
 
+        Map<Long, Category> categoriasVistas = new HashMap<>();
         List<ResultMovementDTO> list = movements.stream()
                 .map(movementMapper::toResultDTO)
-                .map(this::enrichWithCategory)
+                .map(dto -> enrichWithCategory(dto, categoriasVistas))
                 .collect(Collectors.toList());
 
         return new ResultDTO(list);
@@ -633,7 +630,6 @@ public class MovementServiceImpl implements MovementService {
     @Override
     @Transactional(readOnly = true)
     public ResultDTO getChildren(Long parentId) {
-        categoryCacheTL.remove();
         Optional<Movement> parentOpt = movementRepository.findByIdAndActiveTrue(parentId);
         if (parentOpt.isEmpty() || !puedoTocar(parentOpt.get())) {
             return new ResultDTO(false, "Parent movement not found", 404);
@@ -646,9 +642,10 @@ public class MovementServiceImpl implements MovementService {
                 .map(m -> m.getAmount() != null ? m.getAmount() : java.math.BigDecimal.ZERO)
                 .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
 
+        Map<Long, Category> categoriasVistas = new HashMap<>();
         List<ResultMovementDTO> list = children.stream()
                 .map(movementMapper::toResultDTO)
-                .map(this::enrichWithCategory)
+                .map(dto -> enrichWithCategory(dto, categoriasVistas))
                 .collect(Collectors.toList());
 
         Map<String, Object> result = new java.util.LinkedHashMap<>();
@@ -693,12 +690,15 @@ public class MovementServiceImpl implements MovementService {
         return new ResultDTO(true, "Movement deleted successfully", 0);
     }
 
-    // Request-scoped category cache (ThreadLocal to avoid concurrency issues)
-    private static final ThreadLocal<java.util.Map<Long, com.ohchurus.budget.entity.Category>> categoryCacheTL = ThreadLocal.withInitial(java.util.HashMap::new);
-
     private ResultMovementDTO enrichWithCategory(ResultMovementDTO dto) {
+        return enrichWithCategory(dto, new HashMap<>());
+    }
+
+    /* Antes la memoria de categorias era un ThreadLocal estatico que se
+       limpiaba al entrar pero nunca al salir: el hilo volvia al pool con
+       categorias de otra peticion. Ahora vive lo que dura la lista. */
+    private ResultMovementDTO enrichWithCategory(ResultMovementDTO dto, Map<Long, Category> cache) {
         if (dto.getCategoryId() != null) {
-            java.util.Map<Long, com.ohchurus.budget.entity.Category> cache = categoryCacheTL.get();
             com.ohchurus.budget.entity.Category cat = cache.computeIfAbsent(dto.getCategoryId(),
                     id -> categoryRepository.findByIdAndActiveTrue(id).orElse(null));
             if (cat != null) {

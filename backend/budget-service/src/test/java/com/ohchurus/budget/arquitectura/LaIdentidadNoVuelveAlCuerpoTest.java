@@ -62,7 +62,7 @@ class LaIdentidadNoVuelveAlCuerpoTest {
     private static final Map<String, String> DTOS_EXENTOS = new LinkedHashMap<>();
     static {
         DTOS_EXENTOS.put("MiembroHogarDTO",
-                "el userId es el MIEMBRO al que se invita o se saca del hogar, no quien llama; "
+                "el userId es el MIEMBRO al que se saca del hogar o se le pone apodo, no quien llama; "
                         + "sin el no se sabe a quien mover");
     }
 
@@ -73,8 +73,8 @@ class LaIdentidadNoVuelveAlCuerpoTest {
      */
     private static final Map<String, Permiso> CONTROLLERS_EXENTOS = new LinkedHashMap<>();
     static {
-        CONTROLLERS_EXENTOS.put("HouseholdController.java", new Permiso(3,
-                "add-member, remove-member y display-name: el userId del cuerpo es el miembro "
+        CONTROLLERS_EXENTOS.put("HouseholdController.java", new Permiso(2,
+                "remove-member y display-name: el userId del cuerpo es el miembro "
                         + "objetivo. Quien llama sale del token y el servicio exige que sea el OWNER "
                         + "(o el propio miembro, para su apodo)"));
     }

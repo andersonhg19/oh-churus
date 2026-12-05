@@ -84,19 +84,6 @@ class HouseholdControllerTest {
     }
 
     @Test
-    @DisplayName("POST /add-member should delegate to service")
-    void shouldAddMember() throws Exception {
-        when(householdService.addMember(eq(100L), eq(2L))).thenReturn(successResult);
-
-        mockMvc.perform(post("/v1/household/add-member")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("householdId", 100, "userId", 2))))
-                .andExpect(status().isOk());
-
-        verify(householdService).addMember(100L, 2L);
-    }
-
-    @Test
     @DisplayName("POST /invite delega el correo al servicio, que resuelve el id")
     void shouldInviteByEmail() throws Exception {
         when(householdService.invitarPorCorreo(eq(100L), eq("bruno@ohchurus.com"))).thenReturn(successResult);

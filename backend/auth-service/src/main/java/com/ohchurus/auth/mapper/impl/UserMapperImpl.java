@@ -20,8 +20,4 @@ public class UserMapperImpl implements UserMapper {
         return (user != null) ? modelMapper.map(user, ResultUserDTO.class) : null;
     }
 
-    @Override
-    public User toEntity(ResultUserDTO dto) {
-        return (dto != null) ? modelMapper.map(dto, User.class) : null;
-    }
 }

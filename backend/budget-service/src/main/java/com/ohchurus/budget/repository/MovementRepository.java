@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -54,11 +55,12 @@ public interface MovementRepository extends JpaRepository<Movement, Long> {
      */
     List<Movement> findByScheduledMovementId(Long scheduledMovementId);
 
+    /** Lo mismo para varios programados de una vez (el plan los lee todos juntos). */
+    List<Movement> findByScheduledMovementIdIn(Collection<Long> scheduledMovementIds);
+
     List<Movement> findByUserIdAndConfirmedFalseAndActiveTrue(Long userId);
 
     boolean existsByCategoryIdAndActiveTrue(Long categoryId);
-
-    List<Movement> findByUserIdAndActiveTrue(Long userId);
 
     /** Lo metido en un ahorro hasta una fecha (su saldo, junto con lo pagado con el). */
     List<Movement> findByCategoryIdAndActiveTrueAndConfirmedTrueAndDateLessThanEqual(Long categoryId, java.time.LocalDate hasta);

@@ -1299,36 +1299,6 @@
         ]
       }
     },
-    "/v1/household/add-member" : {
-      "post" : {
-        "operationId" : "addMember",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/MiembroHogarDTO"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ResultDTO"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "household-controller"
-        ]
-      }
-    },
     "/v1/household/by-user" : {
       "post" : {
         "operationId" : "getByUser",

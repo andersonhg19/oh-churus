@@ -73,6 +73,39 @@ class LoadDataTest {
     }
 
     @Test
+    @DisplayName("sin SEED_*_PASSWORD no se crea ninguna cuenta: el repo es publico y no hay claves por defecto")
+    void sinClavesNoSeCreaNinguna() {
+        ReflectionTestUtils.setField(loadData, "seedDataEnabled", true);
+        ReflectionTestUtils.setField(loadData, "adminPassword", "");
+        ReflectionTestUtils.setField(loadData, "demoPassword", "  ");
+        ReflectionTestUtils.setField(loadData, "andersonPassword", null);
+        ReflectionTestUtils.setField(loadData, "samyPassword", "");
+        when(userRepository.count()).thenReturn(0L);
+
+        loadData.run();
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    @DisplayName("solo se crea la cuenta cuya clave esta definida")
+    void soloLaQueTieneClave() {
+        ReflectionTestUtils.setField(loadData, "seedDataEnabled", true);
+        ReflectionTestUtils.setField(loadData, "adminPassword", "");
+        ReflectionTestUtils.setField(loadData, "demoPassword", "UnaClaveDePrueba1!");
+        ReflectionTestUtils.setField(loadData, "andersonPassword", "");
+        ReflectionTestUtils.setField(loadData, "samyPassword", "");
+        when(userRepository.count()).thenReturn(0L);
+        when(passwordEncoder.encode(anyString())).thenReturn("encoded");
+        when(roleRepository.findByNameAndActiveTrue(anyString())).thenReturn(java.util.Optional.empty());
+
+        loadData.run();
+
+        verify(userRepository, times(1)).save(argThat((User u) -> "demo@ohchurus.com".equals(u.getEmail())));
+    }
+
+    @Test
     @DisplayName("Should skip seed when users exist")
     void shouldSkipWhenUsersExist() {
         ReflectionTestUtils.setField(loadData, "seedDataEnabled", true);

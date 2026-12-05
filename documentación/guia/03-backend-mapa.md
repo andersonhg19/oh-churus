@@ -68,10 +68,10 @@ budget-service ──RestClient directo──► auth-service (/v1/users/all) so
   `http://<gateway>:8820/BUDGET-SERVICE/oh-churus/v1/movements/all`
   (prefijo del gateway + context path `/oh-churus` + ruta del controller). El frontend usa exactamente estas bases (`frontend/src/services/*.ts`, p. ej. `'/BUDGET-SERVICE/oh-churus/v1/movements'`).
 - El gateway **no valida el JWT**; cada servicio lo valida por su cuenta.
-- En `docker-compose.yml` auth (8821), budget (8823) y Postgres (5432) se publican solo en `127.0.0.1`; gateway (8820) y discovery (8760) en todas las interfaces.
+- En `docker-compose.yml` **todos** los puertos se publican solo en `127.0.0.1` (desde la auditoría 2026-12-05 también gateway 8820, discovery 8760 y el front 3000). Desde fuera se entra por Tailscale, que apunta a `127.0.0.1`.
 - Única llamada entre servicios: `BUDGET/client/DirectorioDeUsuariosHttp` hace `POST /v1/users/all` contra auth-service **reenviando el token del usuario que invita**, con timeouts cortos (2 s conexión / 3 s lectura). La URL sale de `app.auth-service-url` (por defecto apunta al nombre del contenedor de auth, sin pasar por Eureka ni gateway). Interfaz: `BUDGET/client/DirectorioDeUsuarios`.
 - `backend/init-db/init-databases.sql` crea `auth_db` y `budget_db` al iniciar el contenedor de Postgres por primera vez.
-- Variables de entorno relevantes (con valor por defecto en `application.properties`): `SPRING_DATASOURCE_URL/USERNAME/PASSWORD`, `SECRET` (clave HMAC del JWT, **debe ser la misma en auth y budget**), `EXP_TIME` (ms, por defecto 10 días), `AUTH_SERVICE_URL`, `AUDIT_RETENTION_DAYS`, `AUDIT_CLEANUP_CRON`, y `SEED_*_PASSWORD` para las cuentas semilla. Los valores reales viven en `.env` (ignorado por git); **nunca** se copian a la documentación.
+- Variables de entorno relevantes: `SPRING_DATASOURCE_URL/USERNAME`, `SPRING_DATASOURCE_PASSWORD` y `SECRET` (**obligatorias, sin valor por defecto**: el repo es público; `SECRET` es la clave HMAC del JWT, de 32 bytes o más —`SecParams` no deja arrancar con menos— y **debe ser la misma en auth y budget**), `EXP_TIME` (ms, por defecto 10 días), `AUTH_SERVICE_URL`, `AUDIT_RETENTION_DAYS`, `AUDIT_CLEANUP_CRON`, y `SEED_*_PASSWORD` para las cuentas semilla. Los valores reales viven en `.env` (ignorado por git); **nunca** se copian a la documentación.
 - Orden de arranque en compose: postgres y discovery (healthcheck) → gateway, auth, budget. Cada contenedor de servicio tiene techo de memoria (`mem_limit`) y `JAVA_TOOL_OPTIONS` con `MaxRAMPercentage=75` y `UseSerialGC`.
 - Las imágenes solo copian el jar de `target/`: hay que hacer `mvn -DskipTests package` antes de `docker compose up --build`.
 
@@ -205,7 +205,6 @@ Implementaciones en `AUTH/service/impl/*ServiceImpl.java`. Auditoría: los servi
 | `/v1/budget-allocation/copy-previous` | `BudgetAllocationController` | `BudgetAllocationServiceImpl.copiarDelAnterior` | Copiar el presupuesto del periodo anterior a las categorías sin asignación. |
 | `/v1/budget-allocation/delete/{id}` | `BudgetAllocationController` | `BudgetAllocationServiceImpl.delete` | Borrar una asignación. |
 | `/v1/household/create` | `HouseholdController` | `HouseholdServiceImpl.create` | Crear hogar (quien llama queda OWNER). |
-| `/v1/household/add-member` | `HouseholdController` | `HouseholdServiceImpl.addMember` | Agregar miembro por id (solo OWNER). |
 | `/v1/household/invite` | `HouseholdController` | `HouseholdServiceImpl.invitarPorCorreo` | Agregar miembro por correo (solo OWNER). |
 | `/v1/household/remove-member` | `HouseholdController` | `HouseholdServiceImpl.removeMember` | Sacar a un miembro. |
 | `/v1/household/display-name` | `HouseholdController` | `HouseholdServiceImpl.ponerApodo` | Apodo de un miembro. |
@@ -276,7 +275,7 @@ Tablas que **siguen existiendo en budget_db sin entidad** (restos de funciones r
 
 ### 5.1 Reglas
 
-- **NUNCA editar una migración ya aplicada.** Flyway guarda su checksum; tocarla rompe el arranque en producción. Todo cambio va en la **siguiente versión** (`V20__...` en budget, `V9__...` en auth).
+- **NUNCA editar una migración ya aplicada.** Flyway guarda su checksum; tocarla rompe el arranque en producción. Todo cambio va en la **siguiente versión** (`V25__...` en budget, `V9__...` en auth).
 - El número de versión es **único por servicio**, aunque la migración esté en `postgresql/` o `h2/`. Si un cambio necesita sintaxis distinta por motor, se crea la misma versión en `postgresql/` y en `h2/` (como `V2`). Si solo aplica a Postgres (RLS, índices parciales), va solo en `postgresql/`.
 - `ddl-auto=validate`: si añades un campo a una entidad sin migración, el servicio **no arranca** (y las pruebas fallan).
 - `baseline-on-migrate=true`: sobre la base de producción, V1 se dio por aplicada (la línea base es el DDL que antes generaba Hibernate).
@@ -308,8 +307,12 @@ Tablas que **siguen existiendo en budget_db sin entidad** (restos de funciones r
 | V18 `pagos_de_tarjeta` | comun | `credit` en card; tabla `oc_budget_card_payment`. |
 | V19 `pagos_de_tarjeta_con_rls` | postgresql | Política RLS `p_card_payment`. |
 | V20 `cupo_de_la_tarjeta` | comun | `credit_limit` (nulo) en card. Columna nueva en tabla con RLS (V16): no necesita política nueva. |
+| V21 `programado_pagado_con_ahorro` | comun | `funded_from_category_id` en programados. |
+| V22 `bolsa_del_mes` | comun | Tabla `oc_budget_provision_month` (valor de una bolsa en un mes). |
+| V23 `bolsa_del_mes_con_rls` | postgresql | Política RLS de `oc_budget_provision_month`. |
+| V24 `indices_de_las_consultas_reales` | comun | Solo índices (auditoría 2026-12-05): movimientos por programado, por categoría y fecha, por fondo y por padre; pagos de tarjeta por persona y fecha. |
 
-Siguiente versión libre: **V20**.
+Siguiente versión libre: **V25**.
 
 ### 5.3 auth-service — `MIG-AUTH`
 
@@ -403,7 +406,7 @@ Si añades una tabla nueva con datos de usuario: crea su política en una migrac
 - `ControlAcceso`: quién puede ver qué.
 - Moneda en propiedades: `app.currency=COP`, `app.decimal-places=0`.
 
-**Datos semilla:** `LoadData` (`CommandLineRunner`) en auth y budget siembran usuarios/categorías demo si la base está vacía; se apagan con `app.seed-data-enabled=false` (las pruebas lo apagan).
+**Datos semilla:** `LoadData` (`CommandLineRunner`) en auth y budget siembran usuarios (solo los que tienen `SEED_*_PASSWORD`) y las categorías del usuario demo si la base está vacía; se apagan con `app.seed-data-enabled=false` (las pruebas lo apagan).
 
 ### Pruebas de arquitectura (no hay ArchUnit; son JUnit con reflexión y lectura de fuentes)
 
@@ -482,7 +485,6 @@ En la ola 7 se retiraron cuentas/conciliación, repartos entre personas, importa
 - **`BUDGET/enums/Message.java`**: enum `Msj` sin ningún uso en budget-service.
 - **Endpoints que el frontend no parece llamar** (búsqueda en `frontend/src/services`): `movements/get/{id}`, `movements/by-period`, `movements/children/{parentId}`, `categories/get/{id}`, `categories/type-list`, `scheduled/get/{id}`, `scheduled/frequency-list`. Algunos los usa Karate. No borrar sin revisar `NingunEndpointSinDuenoTest` ni la spec.
 - **Campos `userId` en DTO que se ignoran** (`DashboardRequestDTO.userId`, el `Map` del cuerpo de `/categories/tree`, `HogarPorUsuarioDTO`): restos de cuando la identidad venía en el cuerpo.
-- `/v1/household/add-member` (por id) convive con `/v1/household/invite` (por correo).
 - Comentarios que mencionan cosas que ya no están: `AUTH/entity/Module.java` habla de "las finanzas y el ayuno"; `DirectorioDeUsuariosHttp` dice que "los servicios no se hablan entre sí" (ahora sí lo hacen, justamente por esa clase).
 - **`backend/docker-compose.yml`**: copia antigua del compose (sin techos de memoria ni frontend). El que se usa es el de la raíz del repo.
 - `backend/.idea/runConfigurations/` incluye configuraciones de Karate y cobertura; `backend/.idea` y `backend/.claude` son de entorno local, no del producto.
@@ -492,6 +494,6 @@ En la ola 7 se retiraron cuentas/conciliación, repartos entre personas, importa
 
 - **RLS y services sin `@Transactional` de clase:** el aspecto que fija `app.user_id` usa `@within(Transactional)`, que solo detecta la anotación **en la clase**. `EstadoDelPeriodoService` y `PlanFinancieroService` la tienen solo en los métodos, y `ExcelExportService` no la tiene. Hoy da igual porque RLS está dormido, pero el día que se active RLS con un rol normal esas pantallas verían **cero filas**. Antes de activarlo: poner `@Transactional(readOnly = true)` a nivel de clase o ampliar el pointcut.
 - **H2 no tiene V9, V11, V16 ni V19:** las pruebas en H2 no tienen el índice único `ux_movement_ocurrencia` ni RLS. Lo cubren solo las pruebas de Testcontainers.
-- `LoadData` de auth tiene contraseñas semilla **por defecto en el código** (se pueden cambiar con `SEED_*_PASSWORD`). En producción deben venir del entorno.
+- `LoadData` de auth ya no tiene contraseñas por defecto: cada cuenta semilla se crea solo si su `SEED_*_PASSWORD` está definida. `LoadData` de budget solo siembra las categorías del usuario demo (datos inventados).
 - El límite de intentos de login vive en memoria: con más de una instancia de auth-service habría que pasarlo a la base o a Redis.
 - El compose de la raíz pone por defecto una URL de API con una IP de red local para el build del frontend; se sobreescribe con `API_URL`.

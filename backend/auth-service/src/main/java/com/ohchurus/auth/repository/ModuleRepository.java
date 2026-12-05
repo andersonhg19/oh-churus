@@ -8,9 +8,4 @@ import java.util.Optional;
 
 public interface ModuleRepository extends JpaRepository<Module, Long> {
 
-    Optional<Module> findByCode(String code);
-
-    List<Module> findAllByActiveTrueOrderBySortOrderAscNameAsc();
-
-    boolean existsByCode(String code);
 }

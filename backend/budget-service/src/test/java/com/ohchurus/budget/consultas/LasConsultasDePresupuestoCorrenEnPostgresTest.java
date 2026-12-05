@@ -21,14 +21,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * ============================================================================
- * LAS DOS @Query DE BudgetAllocationRepository, CONTRA POSTGRESQL
+ * LA @Query DE BudgetAllocationRepository, CONTRA POSTGRESQL
  * ============================================================================
  *
- * `findTodasParaElArrastre` es la que sostiene los sobres: trae TODAS las
- * asignaciones de una persona, de cualquier periodo, porque el disponible de
- * este mes depende de lo que sobro en todos los anteriores. Sustituyo a
- * `findExpiredActive`, que buscaba asignaciones "vencidas" para cerrarlas y
- * solo la llamaba un metodo al que no llamaba nadie.
+ * (Auditoria 2026-12-05: `findTodasParaElArrastre` se retiro con sus pruebas;
+ * era de los sobres con arrastre, que la app ya no tiene.)
  *
  * `findAllForUserAndHousehold` es la que decide que presupuestos ve cada
  * persona: las suyas mas las del hogar, para un periodo exacto.
@@ -135,52 +132,5 @@ class LasConsultasDePresupuestoCorrenEnPostgresTest extends PostgresDeVerdad {
                 asignaciones.findAllForUserAndHousehold(ANA, losHogaresDeAna, MARZO.plusMonths(1));
 
         assertThat(importesDe(deAbril)).containsExactly("600000");
-    }
-
-    // ========================================================================
-    // 2. findTodasParaElArrastre
-
-    /*
-     * Aqui vivian tres pruebas de findExpiredActive. Se van con la consulta:
-     * la usaba autoCloseExpired(), que no tenia endpoint ni @Scheduled, asi
-     * que probaban un camino que nadie podia recorrer.
-     *
-     * Lo que las sustituye comprueba algo que si se ejecuta en cada apertura
-     * de la pantalla de presupuesto.
-     */
-
-    @Test
-    @DisplayName("findTodasParaElArrastre: trae los periodos ANTERIORES, no solo el actual")
-    void elArrastreNecesitaElPasado() {
-        List<BudgetAllocation> todas = asignaciones.findTodasParaElArrastre(ANA, List.of(hogar));
-
-        assertThat(todas)
-                .as("si solo devolviera el periodo actual, el arrastre seria siempre cero y "
-                        + "lo que sobro el mes pasado desapareceria sin dejar rastro")
-                .extracting(BudgetAllocation::getPeriodStart)
-                .contains(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 4, 1));
-    }
-
-    @Test
-    @DisplayName("findTodasParaElArrastre: vienen ordenadas de la mas vieja a la mas nueva")
-    void vienenEnOrden() {
-        /* El arrastre se calcula recorriendo periodos hacia adelante. Si la
-           base las devolviera desordenadas habria que ordenarlas en memoria, y
-           el dia que alguien se olvide el arrastre saldria mal sin avisar. */
-        List<LocalDate> periodos = asignaciones.findTodasParaElArrastre(ANA, List.of(hogar))
-                .stream().map(BudgetAllocation::getPeriodStart).toList();
-
-        assertThat(periodos).isSorted();
-    }
-
-    @Test
-    @DisplayName("findTodasParaElArrastre: la desactivada no cuenta")
-    void laBorradaNoArrastra() {
-        /* Borrar una asignacion tiene que significar que deja de contar; si
-           siguiera entrando, el sobre arrastraria plata que el usuario quito
-           a proposito. */
-        List<BudgetAllocation> todas = asignaciones.findTodasParaElArrastre(ANA, List.of(hogar));
-
-        assertThat(todas).allMatch(BudgetAllocation::getActive);
     }
 }

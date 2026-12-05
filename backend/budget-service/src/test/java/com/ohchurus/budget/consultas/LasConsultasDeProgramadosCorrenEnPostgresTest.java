@@ -24,17 +24,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * ============================================================================
- * LAS CUATRO @Query DE ScheduledMovementRepository, CONTRA POSTGRESQL
+ * LAS @Query DE ScheduledMovementRepository, CONTRA POSTGRESQL
  * ============================================================================
  *
- * De `findActiveInPeriod` salen los movimientos pendientes que el panel genera
- * cada mes. Su condicion es una comparacion de intervalos con un extremo que
- * puede ser nulo (`s.endDate IS NULL OR s.endDate >= :startDate`): un
- * programado sin fecha de fin es "para siempre". Comparar fechas con nulos de
- * por medio es de lo poco que H2 y PostgreSQL resuelven distinto, y aqui el
- * fallo no seria una excepcion sino un arriendo que deja de generarse.
+ * (Auditoria 2026-12-05: `findActiveInPeriod` se retiro con sus pruebas; ya
+ * nadie la llamaba: los pendientes salen del calendario de cada programado.)
  *
- * Las otras tres son los listados, con los mismos `:x IS NULL OR ...` de
+ * Las que quedan son los listados, con los mismos `:x IS NULL OR ...` de
  * siempre y, dos de ellas, con la subconsulta de categorias del hogar.
  */
 @DisplayName("Las consultas de movimientos programados funcionan en PostgreSQL")
@@ -92,43 +88,6 @@ class LasConsultasDeProgramadosCorrenEnPostgresTest extends PostgresDeVerdad {
                 .startDate(LocalDate.parse(inicio))
                 .endDate(fin == null ? null : LocalDate.parse(fin))
                 .active(vivo).build());
-    }
-
-    // ========================================================================
-    // 1. findActiveInPeriod
-
-    @Test
-    @DisplayName("findActiveInPeriod: el programado SIN fecha de fin sigue vigente")
-    void elProgramadoSinFinSigueVigente() {
-        List<ScheduledMovement> vigentes = programados.findActiveInPeriod(ANA, DESDE, HASTA);
-
-        assertThat(vigentes).extracting(ScheduledMovement::getName)
-                .as("\"Curso\" acabo en febrero, \"Seguro\" empieza en mayo y \"Antiguo\" esta "
-                        + "borrado. Si \"Arriendo\" se cae de esta lista, el pendiente del mes "
-                        + "deja de generarse y nadie recibe un error: simplemente no aparece")
-                .containsExactly("Arriendo");
-    }
-
-    @Test
-    @DisplayName("findActiveInPeriod: el que termino ANTES del periodo se queda fuera")
-    void elTerminadoSeQuedaFuera() {
-        List<ScheduledMovement> deFebrero = programados.findActiveInPeriod(
-                ANA, LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28));
-
-        assertThat(deFebrero).extracting(ScheduledMovement::getName)
-                .as("en febrero el \"Curso\" todavia estaba vivo: el solape se calcula con los "
-                        + "dos extremos, no solo con la fecha de inicio")
-                .containsExactlyInAnyOrder("Arriendo", "Curso");
-    }
-
-    @Test
-    @DisplayName("findActiveInPeriod: el que empieza DESPUES del periodo tampoco cuenta")
-    void elQueEmpiezaDespuesTampocoCuenta() {
-        List<ScheduledMovement> deMayo = programados.findActiveInPeriod(
-                ANA, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31));
-
-        assertThat(deMayo).extracting(ScheduledMovement::getName)
-                .containsExactlyInAnyOrder("Arriendo", "Seguro");
     }
 
     // ========================================================================

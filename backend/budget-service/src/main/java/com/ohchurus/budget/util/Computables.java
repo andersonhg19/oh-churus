@@ -3,8 +3,6 @@ package com.ohchurus.budget.util;
 import com.ohchurus.budget.entity.Movement;
 
 import java.math.BigDecimal;
-import java.util.Collection;
-import java.util.function.Predicate;
 
 /**
  * ¿Este movimiento SUMA?
@@ -27,8 +25,6 @@ public final class Computables {
 
     private Computables() {}
 
-    public static final Predicate<Movement> SUMA = Computables::suma;
-
     public static boolean suma(Movement m) {
         if (m == null) return false;
         if (Boolean.FALSE.equals(m.getActive())) return false;
@@ -38,14 +34,5 @@ public final class Computables {
     /** Importe seguro: un null nunca debe romper una suma de dinero. */
     public static BigDecimal importe(Movement m) {
         return (m == null || m.getAmount() == null) ? BigDecimal.ZERO : m.getAmount();
-    }
-
-    /** Suma los que computan de una coleccion. */
-    public static BigDecimal total(Collection<Movement> movimientos) {
-        if (movimientos == null) return BigDecimal.ZERO;
-        return movimientos.stream()
-                .filter(Computables::suma)
-                .map(Computables::importe)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

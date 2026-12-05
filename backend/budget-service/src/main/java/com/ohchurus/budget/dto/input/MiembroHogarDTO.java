@@ -6,7 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Cuerpo de /v1/household/add-member y /remove-member.
+ * Cuerpo de /v1/household/remove-member y /display-name.
  *
  * OJO: aqui el userId NO es quien llama, es el MIEMBRO al que se invita o se
  * saca. Por eso este si viene del cuerpo y debe seguir viniendo. Quien llama

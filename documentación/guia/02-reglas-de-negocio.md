@@ -602,7 +602,7 @@ ocurrencia. Cuenta como gasto de este mes y la deuda termina antes.
   Regla escrita: ningún servicio acepta un `userId` de entrada. Los DTO conservan
   `userId` por compatibilidad, pero los controladores lo **pisan** con el del token
   (ej. `MovementController.getAll`).
-- Excepción explícita: en `/household/add-member`, `/remove-member`, `/display-name`
+- Excepción explícita: en `/household/remove-member`, `/display-name`
   y `/movements/reassign`, el `userId`/`payerUserId` del cuerpo es el **objetivo**,
   no quien llama, y el servicio lo valida.
 - Todo excepto `/actuator/**` y swagger exige token (`SecurityConfig`).

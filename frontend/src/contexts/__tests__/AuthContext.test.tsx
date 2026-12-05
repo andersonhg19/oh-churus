@@ -10,6 +10,7 @@ jest.mock('../../services/authService', () => ({
   authService: {
     login: jest.fn(),
     register: jest.fn(),
+    getUser: jest.fn(),
   },
 }));
 
@@ -155,5 +156,20 @@ describe('AuthContext', () => {
     await waitFor(() => {
       expect(getByTestId('budgetDay').props.children).toBe('15');
     });
+  });
+
+  /* Con sesion guardada la app abre ya: refrescar el dia de corte va en
+     segundo plano. Antes el arranque esperaba esa peticion (hasta 15 s con el
+     servidor lento). */
+  it('con sesion guardada no espera al servidor para abrir', async () => {
+    (AsyncStorage.getItem as jest.Mock).mockImplementation((key: string) => {
+      if (key === '@oh_churus_token') return Promise.resolve('token');
+      if (key === '@oh_churus_user') return Promise.resolve(JSON.stringify({ userId: '1', name: 'T', email: 'e' }));
+      return Promise.resolve(null);
+    });
+    (authService.getUser as jest.Mock).mockImplementationOnce(() => new Promise(() => {}));
+    const { getByTestId } = render(<TestComponent />, { wrapper: Wrapper });
+    await waitFor(() => expect(getByTestId('loading').props.children).toBe('false'));
+    expect(getByTestId('authenticated').props.children).toBe('true');
   });
 });

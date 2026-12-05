@@ -71,4 +71,23 @@ describe('LoginScreen', () => {
     );
     expect(getByText('Tu asistente para la vida cotidiana')).toBeTruthy();
   });
+
+  /* El "Ir" del teclado no enviaba el formulario, y sin pistas de
+     autocompletado el celular no ofrecia la clave guardada. */
+  it('"Ir" en el teclado de la contraseña entra, y los campos dan pistas al gestor de claves', async () => {
+    const { authService } = require('../../services/authService');
+    const { getByLabelText } = render(
+      <LoginScreen navigation={mockNavigation} route={mockRoute} />,
+      { wrapper: Wrapper },
+    );
+    const correo = getByLabelText('Correo electrónico');
+    const clave = getByLabelText('Contraseña');
+    expect(correo.props.autoComplete).toBe('email');
+    expect(correo.props.autoCapitalize).toBe('none');
+    expect(clave.props.autoComplete).toBe('current-password');
+    fireEvent.changeText(correo, 'ana@ejemplo.invalid');
+    fireEvent.changeText(clave, 'Clave1234');
+    fireEvent(clave, 'submitEditing');
+    await waitFor(() => expect(authService.login).toHaveBeenCalled());
+  });
 });

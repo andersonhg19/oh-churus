@@ -9,7 +9,6 @@ const MONTHS_FULL = [
 ];
 
 export const getMonthName = (month: number): string => MONTHS_FULL[month] || '';
-export const getMonthShort = (month: number): string => MONTHS_SHORT[month] || '';
 
 /**
  * Fecha de HOY en la zona del usuario, como "AAAA-MM-DD".
@@ -134,11 +133,23 @@ export const formatCurrency = (amount: number): string => {
 export const formatCompacto = (monto: number): string => {
   const a = Math.abs(monto || 0);
   const signo = monto < 0 ? '-' : '';
+  /* La misma moneda y el mismo idioma que formatCurrency: antes escribia "$" y
+     "es-CO" a mano, y con otra moneda configurada el recuadro estrecho decia
+     pesos mientras el resto de la app decia otra cosa. */
+  const { currency, locale } = formatoActual;
+  const simbolo = SIMBOLOS[currency] ?? `${currency} `;
+  const numero = (n: number, decimales: number): string => {
+    try {
+      return n.toLocaleString(locale, { maximumFractionDigits: decimales });
+    } catch {
+      return String(Number(n.toFixed(decimales)));
+    }
+  };
   if (a >= 1_000_000) {
     const m = a / 1_000_000;
-    return `${signo}$${m.toLocaleString('es-CO', { maximumFractionDigits: m >= 10 ? 1 : 2 })} M`;
+    return `${signo}${simbolo}${numero(m, m >= 10 ? 1 : 2)} M`;
   }
-  if (a >= 10_000) return `${signo}$${Math.round(a / 1000).toLocaleString('es-CO')} mil`;
+  if (a >= 10_000) return `${signo}${simbolo}${numero(Math.round(a / 1000), 0)} mil`;
   return formatCurrency(monto);
 };
 

@@ -67,7 +67,7 @@ const CategoriesScreen: React.FC<Props> = ({ navigation }) => {
     );
   };
 
-  if (cargando) return <Spinner fullScreen />;
+  if (cargando && tree.length === 0) return <Spinner fullScreen />;
 
   if (error) {
     return (

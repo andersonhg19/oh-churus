@@ -1,7 +1,6 @@
 import api from './api';
 import {
   AdminUser,
-  AjusteGlobal,
   LineaDeAuditoria,
   MenuPropio,
   Preferencias,
@@ -30,21 +29,6 @@ export const adminService = {
       `${ADMIN_BASE}/users/all`,
       filter,
     );
-    return response.data;
-  },
-
-  usuario: async (id: number) => {
-    const response = await api.post<ResultDTO<AdminUser>>(`${ADMIN_BASE}/users/get/${id}`);
-    return response.data;
-  },
-
-  crearUsuario: async (data: {
-    name: string;
-    email: string;
-    password: string;
-    budgetStartDay?: number;
-  }) => {
-    const response = await api.post<ResultDTO<AdminUser>>(`${ADMIN_BASE}/users/save`, data);
     return response.data;
   },
 
@@ -151,21 +135,6 @@ export const preferenciasService = {
   mias: async () => {
     const response = await api.post<ResultDTO<Preferencias>>(
       `${PREFERENCIAS_BASE}/preferences/mine`,
-    );
-    return response.data;
-  },
-
-  configuracion: async () => {
-    const response = await api.post<ResultDTO<AjusteGlobal[]>>(
-      `${PREFERENCIAS_BASE}/admin/config/all`,
-    );
-    return response.data;
-  },
-
-  guardarAjuste: async (data: { configKey: string; value: string; description?: string }) => {
-    const response = await api.post<ResultDTO<AjusteGlobal>>(
-      `${PREFERENCIAS_BASE}/admin/config/save`,
-      data,
     );
     return response.data;
   },

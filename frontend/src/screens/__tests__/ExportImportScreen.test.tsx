@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
-import ExportImportScreen from '../settings/ExportImportScreen';
+import ExportImportScreen, { TIEMPO_PARA_EXPORTAR_MS } from '../settings/ExportImportScreen';
 import { ThemeProvider } from '../../contexts/ThemeContext';
 import * as AuthContext from '../../contexts/AuthContext';
 import api from '../../services/api';
@@ -87,5 +87,19 @@ describe('ExportImportScreen', () => {
       'Error',
       expect.anything(),
     );
+  });
+
+  /* Generar el Excel tarda mas que una consulta: con el limite general de
+     15 s de la api, un periodo cargado se cortaba a mitad. */
+  it('la descarga del Excel tiene mas tiempo que una consulta normal', async () => {
+    (api.post as jest.Mock).mockResolvedValue({
+      data: blobDe('PK', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+    });
+    const { getByText } = render(<ExportImportScreen navigation={mockNavigation} />, { wrapper: Wrapper });
+    fireEvent.press(getByText('Descargar Excel'));
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    const opciones = (api.post as jest.Mock).mock.calls[0][2];
+    expect(opciones).toEqual(expect.objectContaining({ responseType: 'blob', timeout: TIEMPO_PARA_EXPORTAR_MS }));
+    expect(TIEMPO_PARA_EXPORTAR_MS).toBeGreaterThan(15000);
   });
 });

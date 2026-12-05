@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "frontend",
-    "slug": "frontend",
+    "name": "Oh Churus",
+    "slug": "oh-churus",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -9,7 +9,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#1A1A2E"
     },
     "ios": {
       "supportsTablet": true
@@ -24,7 +24,14 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
+      "name": "Oh Churus",
+      "shortName": "Oh Churus",
+      "lang": "es",
+      "description": "Las finanzas del hogar: lo que entra, lo que sale y lo que falta pagar.",
+      "themeColor": "#1A1A2E",
+      "backgroundColor": "#1A1A2E",
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "backgroundColor": "#1A1A2E"
   }
 }

@@ -17,11 +17,6 @@ export const householdService = {
     return response.data;
   },
 
-  addMember: async (householdId: number, userId: number) => {
-    const response = await api.post<ResultDTO<any>>(`${BASE}/add-member`, { householdId, userId });
-    return response.data;
-  },
-
   /* Se invita por correo, no por id: la pantalla pedia el id de fila de la
      base de datos ("Ej: 4") y nadie conoce el suyo, asi que el nucleo
      familiar no se podia usar. El id lo resuelve el backend. */
@@ -32,12 +27,6 @@ export const householdService = {
 
   removeMember: async (householdId: number, userId: number) => {
     const response = await api.post<ResultDTO<any>>(`${BASE}/remove-member`, { householdId, userId });
-    return response.data;
-  },
-
-  /** El apodo con el que el hogar llama a un miembro ("Samy"). */
-  setDisplayName: async (householdId: number, userId: number, displayName: string) => {
-    const response = await api.post<ResultDTO<any>>(`${BASE}/display-name`, { householdId, userId, displayName });
     return response.data;
   },
 

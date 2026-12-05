@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { useAuth } from './AuthContext';
 import { householdService } from '../services/householdService';
 import { Alcance } from '../services/estadoService';
@@ -49,9 +50,34 @@ export const AlcanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => { setAlcance(propio()); }, [user?.userId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [miembros, setMiembros] = useState<Miembro[]>([]);
   const [inicio, setInicio] = useState(() => getStartOfPeriod(corte, new Date()));
+  /* El periodo que corre HOY. No basta calcularlo al montar: la pestana del
+     celular queda viva dias, y al pasar el dia de corte el Inicio seguia
+     llamando "actual" al periodo viejo mientras Anotar ya guardaba con la fecha
+     de hoy: el gasto recien anotado "no aparecia". */
+  const [vigente, setVigente] = useState(() => getStartOfPeriod(corte, new Date()));
+  const vigenteRef = useRef(vigente);
 
   useEffect(() => {
-    setInicio(getStartOfPeriod(corte, new Date()));
+    const hoy = getStartOfPeriod(corte, new Date());
+    vigenteRef.current = hoy;
+    setVigente(hoy);
+    setInicio(hoy);
+  }, [corte]);
+
+  useEffect(() => {
+    /* Al volver a primer plano: si cambio el periodo vigente y la persona
+       estaba mirando el vigente, se le lleva al nuevo. Si estaba revisando otro
+       periodo a proposito, se le deja donde estaba. */
+    const sub = AppState.addEventListener('change', (estado) => {
+      if (estado !== 'active') return;
+      const hoy = getStartOfPeriod(corte, new Date());
+      const antes = vigenteRef.current;
+      if (hoy === antes) return;
+      vigenteRef.current = hoy;
+      setVigente(hoy);
+      setInicio((i) => (i === antes ? hoy : i));
+    });
+    return () => sub.remove();
   }, [corte]);
 
   const recargarMiembros = useCallback(async () => {
@@ -77,10 +103,10 @@ export const AlcanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [miembros]);
 
   const limite = useMemo(() => {
-    let p = getStartOfPeriod(corte, new Date());
+    let p = vigente;
     for (let i = 0; i < PERIODOS_FUTUROS; i++) p = navigatePeriod(p, corte, 'next').start;
     return p;
-  }, [corte]);
+  }, [corte, vigente]);
 
   const valor: Valor = {
     alcance,

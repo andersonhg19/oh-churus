@@ -18,11 +18,6 @@ describe('householdService', () => {
     expect(r.correct).toBe(true);
   });
 
-  it('addMember posts householdId and userId', async () => {
-    await householdService.addMember(100, 2);
-    expect(mockPost).toHaveBeenCalledWith(`${BASE}/add-member`, { householdId: 100, userId: 2 });
-  });
-
   it('inviteByEmail posts householdId and email, never an id', async () => {
     // Se invita por correo: el id de fila de la base de datos no lo conoce nadie.
     await householdService.inviteByEmail(100, 'pareja@correo.com');

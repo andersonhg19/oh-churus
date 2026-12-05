@@ -3,6 +3,7 @@ import { View, StyleSheet, Dimensions } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import AppText from '../../components/atoms/Text';
 import Button from '../../components/atoms/Button';
+import Icono from '../../components/atoms/Icono';
 import { spacing } from '../../theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -13,31 +14,33 @@ interface OnboardingScreenProps {
   onComplete: () => void;
 }
 
+/* Lo que la app hace hoy, en cinco pasos. Antes hablaba de "salud y habitos",
+   que eran de otra app, y llevaba emojis (retirados en la ola 6). */
 const steps = [
   {
-    icon: '🐿️',
-    title: 'Bienvenido a Oh Churus!',
-    description: 'Tu asistente para la vida cotidiana. Finanzas, salud, habitos y mas, todo en un solo lugar.',
+    icon: 'wallet',
+    title: '¡Bienvenido a Oh Churus!',
+    description: 'Las finanzas del hogar en un solo lugar: lo que entra, lo que sale y lo que falta pagar en cada periodo.',
   },
   {
-    icon: '📁',
-    title: 'Organiza por categorias',
-    description: 'Crea categorias personales o compartidas con tu nucleo familiar. Cada gasto o ingreso se clasifica para un mejor control.',
+    icon: 'list',
+    title: 'Organiza por categorías',
+    description: 'Cada gasto o ingreso va en una categoría: tuya o compartida con tu hogar. Así sabes en qué se va la plata.',
   },
   {
-    icon: '📅',
+    icon: 'calendar',
     title: 'Programa tus pagos',
-    description: 'Configura movimientos recurrentes como arriendo o salario. Se generan automaticamente cada periodo.',
+    description: 'El arriendo, los servicios, el sueldo o un ahorro: se programan una vez y cada periodo aparecen solos.',
   },
   {
-    icon: '✅',
+    icon: 'check',
     title: 'Confirma cuando pagues',
-    description: 'Los movimientos presupuestados aparecen como pendientes. Confirmalos cuando se ejecuten y ajusta el monto si cambio.',
+    description: 'Lo programado queda por pagar. Confírmalo cuando lo pagues y ajusta el valor si cambió.',
   },
   {
-    icon: '📊',
-    title: 'Analiza tu presupuesto',
-    description: 'Graficos de dona, comparaciones presupuesto vs real, y exporta tu reporte a Excel cuando quieras.',
+    icon: 'chart',
+    title: 'Mira cómo vas',
+    description: 'La dona del Inicio, el presupuesto contra lo real y, si quieres, tu reporte en Excel.',
   },
 ];
 
@@ -68,7 +71,7 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
         accessible
         accessibilityLabel={`${current.title}. ${current.description}`}
       >
-        <AppText style={styles.icon}>{current.icon}</AppText>
+        <View style={styles.icon}><Icono nombre={current.icon} color={colors.primary} tamano={72} /></View>
         <AppText variant="title" align="center" style={styles.title}>{current.title}</AppText>
         <AppText variant="body" align="center" color={colors.textSecondary} style={styles.desc}>
           {current.description}
@@ -127,7 +130,7 @@ export const isOnboardingDone = async (): Promise<boolean> => {
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'space-between', padding: spacing.xl },
   content: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  icon: { fontSize: 80, marginBottom: spacing.lg },
+  icon: { marginBottom: spacing.lg },
   title: { marginBottom: spacing.md },
   desc: { maxWidth: width * 0.8, lineHeight: 24 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginBottom: spacing.xl },

@@ -450,14 +450,14 @@ Funciones de service **sin uso en pantallas**: `adminService.usuario`, `adminSer
 |---|---|
 | `ThemeContext` | `{ colors, isDark, toggleTheme }`. Empieza **oscuro**; persiste en AsyncStorage `@oh_churus_theme` (`'dark'|'light'`). `colors` = `darkColors` o `lightColors` (`theme/colors.ts`). |
 | `AuthContext` | `{ user, token, loading, isAuthenticated, esAdmin, login, register, logout, updateUser, avisoDeSesion, limpiarAvisoDeSesion }`. Guarda `@oh_churus_token` y `@oh_churus_user`. Al arrancar restaura la sesión y refresca el usuario (`budgetStartDay`); un 401 ahí borra la sesión. Registra el cierre automático en `api.ts`. Con token pide `preferenciasService.mias()` una vez y llama `configurarFormatoDeMoneda`. `esAdmin = roles.includes('ADMIN')` (**solo para pintar**). |
-| `AlcanceContext` (modo personal / hogar) | `{ alcance, setAlcance, miembros, nombreDe, etiquetaAlcance, corte, periodo{inicio,fin}, anterior, siguiente, puedeSeguir, irAHoy, recargarMiembros }`. `alcance` = `{tipo:'HOGAR'}` o `{tipo:'PERSONA', userId}`; **al entrar se ve lo propio** (la persona logueada). `corte = user.budgetStartDay || 1`; el periodo se recalcula si cambia el corte; máximo 3 periodos al futuro. Miembros desde `householdService.getByUser`. `useAlcance()` lanza fuera del proveedor; `useAlcanceOpcional()` no. |
+| `AlcanceContext` (modo personal / hogar) | `{ alcance, setAlcance, miembros, nombreDe, etiquetaAlcance, corte, periodo{inicio,fin}, anterior, siguiente, puedeSeguir, irAHoy, recargarMiembros }`. `alcance` = `{tipo:'HOGAR'}` o `{tipo:'PERSONA', userId}`; **al entrar se ve lo propio** (la persona logueada). `corte = user.budgetStartDay || 1`; el periodo se recalcula si cambia el corte y **al volver a primer plano** (`AppState`): si pasó el día de corte y la persona miraba el periodo vigente, se la lleva al nuevo; si revisaba otro, se queda. Máximo 3 periodos al futuro. Miembros desde `householdService.getByUser`. `useAlcance()` lanza fuera del proveedor; `useAlcanceOpcional()` no. |
 | `ToastContext` | `showToast(tipo, título, detalle)` / `hideToast`; tipos `success|error|warning|info`. Lo pinta `organisms/ToastContainer`. En pruebas está mockeado globalmente (`globalThis.__mockShowToast`). |
 
 ### Hooks (`src/hooks/`)
 
 | Hook | Para qué |
 |---|---|
-| `useCarga(traer)` | Estados cargando / refrescando / error + `cargar` / `refrescar`. Exporta `exigir(res)` (devuelve `object` o lanza con el `message` del backend), `errorDeCarga`, `mensajeDeError`, `MENSAJE_ERROR_POR_DEFECTO`. Patrón obligatorio para pantallas que cargan datos. |
+| `useCarga(traer)` | Estados cargando / refrescando / **actualizando** / error + `cargar` / `refrescar`. **Solo manda la última carga**: `traer(esVigente)` recibe una función y no escribe estado si otra carga la reemplazó (dos toques en las flechas del periodo); el error y el fin de carga de una carga vieja tampoco se pintan. `actualizando` se enciende si la recarga tarda más de 300 ms con datos viejos en pantalla: las pantallas del periodo los atenúan. Exporta `exigir(res)` (devuelve `object` o lanza con el `message` del backend), `errorDeCarga`, `mensajeDeError`, `MENSAJE_ERROR_POR_DEFECTO`. Patrón obligatorio para pantallas que cargan datos. |
 | `useAccionUnica(accion)` | Cerrojo síncrono (ref) contra el doble toque en "Guardar". Usado en MovementForm, ScheduledForm, CategoryForm. |
 | `useAhorros()` | Lista de ahorros (`kind SAVING` de `estado/periodo`) con saldo **en el alcance actual**. Fuera del proveedor devuelve `[]`. |
 | `useMisTarjetas()` (mismo archivo) | `deudaService.misTarjetas()`; para "Pagado con". |
@@ -545,20 +545,22 @@ etiqueta): esas dos cosas hay que verificarlas a mano.
 2. **`CategoryDrillDown` (`screens/summary/`)** es resto de la pestaña "Resumen": solapa con `Movimientos?categoriaId=`,
    ignora el selector Hogar/persona, está tipado con un `SummaryStackParamList` inexistente y su `onConfirm` traga el
    error (`movementService.confirm(...).catch(() => null)`).
-3. **La ruta raíz se llama `MainTabs`** aunque ya no hay pestañas; `@react-navigation/bottom-tabs` sigue en
-   `package.json` sin uso. `SettingsScreen` también se tipa con un `SettingsStackParamList` viejo.
-4. **Sub-gasto**: `MovementFormScreen` soporta `parentMovement` (y AppNavigator titula "Sub-gasto"), pero **ninguna
-   pantalla navega con ese parámetro**: la función no es alcanzable desde la UI.
+3. **La ruta raíz se llama `MainTabs`** aunque ya no hay pestañas. `SettingsScreen` también se tipa con un
+   `SettingsStackParamList` local viejo. (`@react-navigation/bottom-tabs`, `expo-linear-gradient` y `expo-symbols`
+   se quitaron de `package.json` en la auditoría del 2026-12-05.)
+4. **Sub-gasto**: `MovementFormScreen` soporta `parentMovement` (y AppNavigator titula "Sub-gasto"), y **sí es
+   alcanzable**: en "Por confirmar", la hoja de un pago ofrece "Anotar un sub-gasto". No borrar ese soporte.
 5. **`DonaDeCategorias` acepta `onAnterior/onSiguiente`** (deslizar para cambiar de periodo) pero Inicio no los pasa;
    además Inicio usa ese mismo gesto horizontal para Anotar gasto/ingreso.
 6. **PlanScreen** no usa `AlcanceContext` ni `Encabezado`: su periodo/mes es propio y no sigue el selector.
    Usa emojis como íconos de estado (el resto de la app migró a `Icono` SVG).
-7. **Tema**: `ThemeContext` permite claro, pero `NavigationContainer` tiene `dark: true` fijo y `StatusBar style="light"`
-   fijo; `app.json` dice `userInterfaceStyle: "light"`, `name/slug: "frontend"`.
-8. **`formatCompacto`** escribe `$` y `es-CO` a mano: no respeta la moneda configurada en CurrencyConfig.
-9. **Onboarding** con textos de una versión vieja ("salud, hábitos", "gráficos de dona").
-10. **Funciones de service sin uso**: `adminService.usuario/crearUsuario`, `preferenciasService.configuracion/guardarAjuste`,
-    `householdService.addMember/setDisplayName`.
+7. **Tema**: desde la auditoría del 2026-12-05 `NavigationContainer` y la `StatusBar` siguen a `isDark`. `app.json`
+   se llama "Oh Churus" (`slug` `oh-churus`, `web.lang: "es"`); la web es instalable: `public/index.html` enlaza
+   `public/manifest.json` y los iconos de `public/iconos/` (provisionales, la dona en los colores de la app: el arte
+   definitivo lo decide el dueño). `assets/icon.png` sigue siendo el de la plantilla de Expo (solo lo usa el build nativo).
+8. **`formatCompacto`** usa la moneda y el idioma configurados (antes escribía `$` y `es-CO` a mano).
+9. **Onboarding**: textos reescritos (2026-12-05) para lo que la app hace hoy, con `Icono` en vez de emojis.
+10. **Funciones de service sin uso**: se quitaron en la auditoría del 2026-12-05.
 11. **`ExportImportScreen`** solo exporta (la importación se retiró) y llama `api` directo, sin service.
 12. **Dos sistemas de fechas cortas**: `formatDateShort` (`dd/mm`) y `deudas/fechas.ts`/`diaLargo` ("6 nov"); y el verde de ahorro
     está definido dos veces: `VERDE_AHORRO` (Anotar, reutilizado en MovementForm) y `colorAhorro(isDark)` en AhorrosScreen (más oscuro en tema claro).

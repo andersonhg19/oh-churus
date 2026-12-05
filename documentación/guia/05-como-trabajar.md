@@ -48,12 +48,11 @@ cd frontend && npx tsc --noEmit && npx jest
 Referencia a la ola 7.5: backend con 586 pruebas en verde y 1 omitida;
 frontend con 67 suites y 517 pruebas.
 
-> **En el PC de producción, nunca corras `npx jest` a pelo.** Sin
-> `EXPO_PUBLIC_API_URL`, las pruebas que no simulan la red llaman a la URL por
-> defecto, `http://localhost:8820`, que ahí es el gateway **real**. Allá se
-> corre con la URL apuntando a un puerto muerto (p. ej.
-> `EXPO_PUBLIC_API_URL=http://127.0.0.1:1`); `src/services/__tests__/api.test.ts`
-> falla entonces 1 prueba (la que verifica la URL por defecto), y es esperado.
+> **Las pruebas del front no llaman a ningún servidor.** `jest.setup.js` fija
+> `EXPO_PUBLIC_API_URL=http://127.0.0.1:1` (un puerto muerto) antes de cada
+> suite, así que una prueba que olvide simular la red no puede tocar el gateway
+> real aunque se corra en el PC de producción. `src/services/__tests__/api.test.ts`
+> comprueba la URL por defecto y la del entorno cargando el módulo aislado.
 
 Sobre las pruebas:
 - **Saltos de línea:** git en Windows (`core.autocrlf`) deja las specs de

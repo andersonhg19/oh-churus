@@ -19,6 +19,8 @@ import { useAhorros } from '../../hooks/useAhorros';
 import { conElAhorro } from '../../utils/medioDePago';
 import CirculoCategoria from '../../components/atoms/CirculoCategoria';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { mensajeDelServidor } from '../../utils/mensajes';
+import { TOPE_DE_LISTA } from '../../utils/listas';
 
 type ScheduledStackParamList = {
   ScheduledList: undefined;
@@ -159,7 +161,7 @@ const ScheduledFormScreen: React.FC<Props> = ({ navigation, route }) => {
     const loadCategories = async () => {
       if (!user) return;
       try {
-        const res = await categoryService.getAll({ userId: user.userId, page: 0, size: 100 });
+        const res = await categoryService.getAll({ userId: user.userId, page: 0, size: TOPE_DE_LISTA });
         if (res.correct && res.object) {
           const list = res.object.list || [];
           setAllCategories(list);
@@ -193,7 +195,7 @@ const ScheduledFormScreen: React.FC<Props> = ({ navigation, route }) => {
         showToast('error', 'Error', res.message);
       }
     } catch (err: any) {
-      showToast('error', 'Error', err.message || 'No se pudo eliminar');
+      showToast('error', 'Error', mensajeDelServidor(err, 'No se pudo eliminar'));
     }
   }, [existing, navigation, showToast]);
 
@@ -249,7 +251,7 @@ const ScheduledFormScreen: React.FC<Props> = ({ navigation, route }) => {
         showToast('error', 'Error', res.message);
       }
     } catch (err: any) {
-      showToast('error', 'Error', err.message || 'No se pudo guardar');
+      showToast('error', 'Error', mensajeDelServidor(err, 'No se pudo guardar'));
     }
   }, [name, selectedCategory, amount, frequency, startDate, durationMonths, dayOfMonth,
       weekOfMonth, dayOfWeek, weekendPolicy, kind, notes, payer, miembros, esPrivada, pagaConAhorro, delAhorro,

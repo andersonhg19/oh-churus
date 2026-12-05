@@ -17,6 +17,8 @@ import { validateRequired } from '../../utils/validators';
 import { categoryService } from '../../services/categoryService';
 import { Category, CategoryTree, CategoryType } from '../../types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { mensajeDelServidor } from '../../utils/mensajes';
+import { TOPE_DE_LISTA } from '../../utils/listas';
 
 type CategoriesStackParamList = {
   CategoriesList: undefined;
@@ -80,7 +82,7 @@ const CategoryFormScreen: React.FC<Props> = ({ navigation, route }) => {
           setHouseholdId(res.object[0].householdId);
         }
       } catch (err: any) {
-        showToast('error', 'Error', err.message || 'No se pudo cargar el hogar');
+        showToast('error', 'Error', mensajeDelServidor(err, 'No se pudo cargar el hogar'));
       }
     };
     cargarHogar();
@@ -100,7 +102,7 @@ const CategoryFormScreen: React.FC<Props> = ({ navigation, route }) => {
         showToast('error', 'Error', res.message);
       }
     } catch (err: any) {
-      showToast('error', 'Error', err.message || 'No se pudo eliminar');
+      showToast('error', 'Error', mensajeDelServidor(err, 'No se pudo eliminar'));
     }
   }, [existing, navigation, showToast]);
 
@@ -116,7 +118,7 @@ const CategoryFormScreen: React.FC<Props> = ({ navigation, route }) => {
        persona: se avisa antes de crear la segunda. El backend tambien lo
        valida; si no se puede consultar la lista, decide el. */
     try {
-      const r = await categoryService.getAll({ userId: user?.userId, page: 0, size: 500 });
+      const r = await categoryService.getAll({ userId: user?.userId, page: 0, size: TOPE_DE_LISTA });
       const lista: Category[] = (r?.correct && r.object?.list) || [];
       const repetida = buscarNombreRepetido(lista, name, parentId, isEdit ? String(existing.id) : null);
       if (repetida) {
@@ -147,7 +149,7 @@ const CategoryFormScreen: React.FC<Props> = ({ navigation, route }) => {
         showToast('error', 'Error', res.message);
       }
     } catch (err: any) {
-      showToast('error', 'Error', err.message || 'No se pudo guardar');
+      showToast('error', 'Error', mensajeDelServidor(err, 'No se pudo guardar'));
     }
   }, [name, description, type, parentId, icon, color, shared, householdId, reembolsable, isEdit, existing, user, navigation, showToast]);
 

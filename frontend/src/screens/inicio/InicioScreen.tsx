@@ -11,7 +11,7 @@ import DonaDeCategorias, { CategoriaEnDona, PALETA, ordenarPorGasto } from '../.
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAlcance } from '../../contexts/AlcanceContext';
-import { useCarga, exigir } from '../../hooks/useCarga';
+import { useCarga, exigir, EsVigente } from '../../hooks/useCarga';
 import { estadoService, EstadoDelPeriodo } from '../../services/estadoService';
 import { dashboardService } from '../../services/dashboardService';
 import { deudaService } from '../../services/deudaService';
@@ -21,6 +21,7 @@ import { Category } from '../../types';
 import { deudasDelAlcance } from '../../utils/deudas';
 import { formatCurrency, formatCompacto } from '../../utils/format';
 import { textoLegibleSobre } from '../../theme/contraste';
+import { TOPE_DE_LISTA } from '../../utils/listas';
 
 /*
  * INICIO, como Monefy:
@@ -104,16 +105,28 @@ const InicioScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   /* null: no se pudieron traer. Un fallo aqui no tumba el Inicio. */
   const [deudas, setDeudas] = useState<{ total: number; mes: number } | null>(null);
 
-  const traer = useCallback(async () => {
+  const traer = useCallback(async (esVigente: EsVigente = () => true) => {
     if (!user) return;
-    /* Primero el mes: si hoy aun no se crearon los pagos ni se copio el
-       presupuesto, se hace antes de traer las cifras, para que lo por
-       confirmar ya aparezca. Una vez al dia. */
-    await prepararElMes(String(user.userId), corte);
-    const [e, p] = await Promise.all([
+    /* El mes se prepara (crear los pagos de hoy, copiar el presupuesto) A LA VEZ
+       que se piden las cifras, no antes: abrir la app no espera por algo que
+       casi nunca tiene nada que hacer (corre una vez al dia). Solo si de verdad
+       preparo algo se piden las cifras otra vez, para que lo recien creado
+       aparezca. Categorias y deudas van en la misma tanda; si fallan, el Inicio
+       sigue en pie. */
+    const pedir = () => Promise.all([
       estadoService.periodo(corte, periodo.inicio, alcance),
       dashboardService.getPending(user.userId, corte, periodo.inicio),
     ]);
+    const sinTumbar = <T,>(pedido: () => Promise<T>): Promise<T | null> =>
+      Promise.resolve().then(pedido).catch((err) => { console.warn('Inicio: una carga secundaria fallo', err); return null; });
+    const [preparo, primeras, c, d] = await Promise.all([
+      sinTumbar(() => prepararElMes(String(user.userId), corte)),
+      pedir(),
+      sinTumbar(() => categoryService.getAll({ userId: user.userId, page: 0, size: TOPE_DE_LISTA })),
+      sinTumbar(() => deudaService.todas()),
+    ]);
+    const [e, p] = preparo === true ? await pedir() : primeras;
+    if (!esVigente()) return;
     setEstado(exigir(e) || null);
     const pendientes = exigir(p) || [];
     const pagos = pendientes.filter((m) => m.categoryType !== 'INCOME');
@@ -128,23 +141,14 @@ const InicioScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       ? pagos.filter((m) => m.shared !== false)
       : pagos.filter((m) => String(m.userId) === String(alcance.userId));
     setPorPagar({ n: delAlcance.length, monto: delAlcance.reduce((t, m) => t + (m.amount || 0), 0) });
-    try {
-      const c = await categoryService.getAll({ userId: user.userId, page: 0, size: 200 });
-      setOtras(((c.correct && c.object?.list) || []).filter((x: Category) => x.type === 'EXPENSE' && x.active !== false
-        && (alcance.tipo === 'HOGAR' ? !!x.householdId : true)));
-    } catch { setOtras([]); }
-    try {
-      const d = await deudaService.todas();
-      /* Sigue el selector, igual que la pantalla de Deudas (QA 7.1). */
-      const r = d?.correct && d.object ? deudasDelAlcance(d.object, alcance as any) : null;
-      setDeudas(r ? { total: r.totalOwed, mes: r.monthlyInstallments } : null);
-    } catch (err) {
-      console.warn('Inicio: no se pudieron traer las deudas', err);
-      setDeudas(null);
-    }
+    setOtras(((c?.correct && c.object?.list) || []).filter((x: Category) => x.type === 'EXPENSE' && x.active !== false
+      && (alcance.tipo === 'HOGAR' ? !!x.householdId : true)));
+    /* Sigue el selector, igual que la pantalla de Deudas (QA 7.1). */
+    const r = d?.correct && d.object ? deudasDelAlcance(d.object, alcance as any) : null;
+    setDeudas(r ? { total: r.totalOwed, mes: r.monthlyInstallments } : null);
   }, [user, corte, periodo.inicio, alcance]);
 
-  const { cargando, refrescando, error, cargar, refrescar } = useCarga(traer);
+  const { cargando, actualizando, refrescando, error, cargar, refrescar } = useCarga(traer);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
   if (cargando && !estado) return <View style={[styles.pantalla, { backgroundColor: colors.background }]}><Encabezado /><Spinner fullScreen /></View>;
@@ -212,7 +216,7 @@ const InicioScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   return (
     <View style={[styles.pantalla, { backgroundColor: colors.background }]} {...gestos.panHandlers} testID="inicio-gestos" ref={raiz}>
       <Encabezado />
-      <ScrollView contentContainerStyle={styles.contenido} onScroll={medir} scrollEventThrottle={64}
+      <ScrollView contentContainerStyle={[styles.contenido, actualizando && { opacity: 0.45 }]} onScroll={medir} scrollEventThrottle={64}
         onContentSizeChange={(_w, h) => { abajoDelTodo.current = h <= altoVisible.current + 8; }}
         onLayout={(e) => { altoVisible.current = e.nativeEvent.layout.height; }}
         refreshControl={<RefreshControl refreshing={refrescando} onRefresh={refrescar} tintColor={colors.primary} />}>
@@ -310,8 +314,9 @@ const InicioScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       </TouchableOpacity>
 
       <Modal visible={!!elegida} transparent animationType="slide" onRequestClose={() => setElegida(null)}>
-        <TouchableOpacity style={styles.fondo} activeOpacity={1} onPress={() => setElegida(null)}
-          accessibilityRole="button" accessibilityLabel="Cerrar">
+        <View style={styles.fondo}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setElegida(null)}
+          accessibilityRole="button" accessibilityLabel="Cerrar" />
           {elegida && (
             <View style={[styles.hoja, { backgroundColor: colors.surface }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 }}>
@@ -343,12 +348,13 @@ const InicioScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               </TouchableOpacity>
             </View>
           )}
-        </TouchableOpacity>
+        </View>
       </Modal>
 
       <Modal visible={verTodas} transparent animationType="slide" onRequestClose={() => setVerTodas(false)}>
-        <TouchableOpacity style={styles.fondo} activeOpacity={1} onPress={() => { if (!recienAbierta()) setVerTodas(false); }}
-          accessibilityRole="button" accessibilityLabel="Cerrar la lista de categorías">
+        <View style={styles.fondo}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => { if (!recienAbierta()) setVerTodas(false); }}
+          accessibilityRole="button" accessibilityLabel="Cerrar la lista de categorías" />
           <View style={[styles.hoja, styles.hojaLista, { backgroundColor: colors.surface }]}>
             <AppText variant="subtitle">Anotar un gasto en…</AppText>
             <ScrollView contentContainerStyle={{ gap: 6 }}>
@@ -366,7 +372,7 @@ const InicioScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               ))}
             </ScrollView>
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
 
       <View style={styles.botones} ref={zonaAbajo}>

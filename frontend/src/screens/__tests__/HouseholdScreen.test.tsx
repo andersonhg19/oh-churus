@@ -14,7 +14,7 @@ jest.mock('@react-navigation/native', () => ({
 
 jest.mock('../../services/householdService', () => ({
   householdService: {
-    getByUser: jest.fn(), create: jest.fn(), addMember: jest.fn(),
+    getByUser: jest.fn(), create: jest.fn(),
     inviteByEmail: jest.fn(), removeMember: jest.fn(),
   },
 }));

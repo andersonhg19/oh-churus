@@ -1,3 +1,8 @@
+// Ninguna suite puede llamar a un servidor real: sin esto, la URL por defecto
+// (localhost:8820) es el gateway de PRODUCCION cuando las pruebas corren en el
+// servidor de casa. Un puerto muerto no sale a la red.
+process.env.EXPO_PUBLIC_API_URL = 'http://127.0.0.1:1';
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(() => Promise.resolve()),
   getItem: jest.fn(() => Promise.resolve(null)),

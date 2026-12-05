@@ -7,7 +7,7 @@ import Encabezado from '../../components/molecules/Encabezado';
 import EstadoError from '../../components/molecules/EstadoError';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAlcance } from '../../contexts/AlcanceContext';
-import { useCarga, exigir } from '../../hooks/useCarga';
+import { useCarga, exigir, EsVigente } from '../../hooks/useCarga';
 import { estadoService, PeriodoDelHistorial } from '../../services/estadoService';
 import { formatCurrency, formatCompacto, formatDateShort } from '../../utils/format';
 import { ESTADOS, colorDeTono, fraseDelCierre } from '../../utils/estadoTextos';
@@ -24,8 +24,10 @@ const CierreScreen: React.FC<{ navigation: any }> = () => {
   const [periodos, setPeriodos] = useState<PeriodoDelHistorial[]>([]);
   const [elegido, setElegido] = useState(0);
 
-  const traer = useCallback(async () => {
-    const r = exigir(await estadoService.historial(corte, periodo.inicio, alcance, 6));
+  const traer = useCallback(async (esVigente: EsVigente = () => true) => {
+    const h = await estadoService.historial(corte, periodo.inicio, alcance, 6);
+    if (!esVigente()) return;
+    const r = exigir(h);
     const lista = [...(r?.periods || [])].reverse();
     setPeriodos(lista);
     setElegido(0);
@@ -91,7 +93,7 @@ const CierreScreen: React.FC<{ navigation: any }> = () => {
 const styles = StyleSheet.create({
   pantalla: { flex: 1 },
   meses: { gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
-  mes: { paddingHorizontal: 14, minHeight: 40, borderRadius: 20, justifyContent: 'center' },
+  mes: { paddingHorizontal: 14, minHeight: 44, borderRadius: 22, justifyContent: 'center' },
   contenido: { padding: 16, gap: 4, paddingBottom: 32 },
   resumen: { flexDirection: 'row', gap: 8, borderRadius: 14, padding: 12, marginBottom: 8 },
   fila: { paddingVertical: 12, borderBottomWidth: 1, gap: 4 },

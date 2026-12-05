@@ -46,10 +46,11 @@ const HouseholdScreen: React.FC = () => {
     hList.forEach(h => h.members.forEach(m => allUserIds.add(m.userId)));
     const names: { [id: number]: string } = {};
     const emails: { [id: number]: string } = {};
-    for (const uid of allUserIds) {
-      /* El nombre de un miembro es adorno: si su ficha no llega se pinta
-         "Usuario #id" y el nucleo se sigue viendo. Tumbar la pantalla entera
-         por un nombre que falta seria peor que mostrarlo sin nombre. */
+    /* Las fichas de todos a la vez, no una tras otra. El nombre de un miembro
+       es adorno: si su ficha no llega se pinta "Usuario #id" y el nucleo se
+       sigue viendo. Tumbar la pantalla entera por un nombre que falta seria
+       peor que mostrarlo sin nombre. */
+    await Promise.all([...allUserIds].map(async (uid) => {
       try {
         const userRes = await authService.getUser(String(uid));
         if (userRes.correct && userRes.object) {
@@ -61,7 +62,7 @@ const HouseholdScreen: React.FC = () => {
       } catch {
         names[uid] = `Usuario #${uid}`;
       }
-    }
+    }));
     setMemberNames(names);
     setMemberEmails(emails);
   }, [user]);
@@ -88,7 +89,7 @@ const HouseholdScreen: React.FC = () => {
         showToast('error', 'Error', res.message);
       }
     } catch (err: any) {
-      showToast('error', 'Error', err.message || 'No se pudo crear');
+      showToast('error', 'Error', mensajeDelServidor(err, 'No se pudo crear'));
     } finally {
       setCreating(false);
     }
@@ -157,13 +158,13 @@ const HouseholdScreen: React.FC = () => {
             showToast('error', 'Error', res.message);
           }
         } catch (err: any) {
-          showToast('error', 'Error', err.message || 'No se pudo sacar');
+          showToast('error', 'Error', mensajeDelServidor(err, 'No se pudo sacar'));
         }
       },
     });
   };
 
-  if (cargando) return <Spinner fullScreen />;
+  if (cargando && households.length === 0) return <Spinner fullScreen />;
 
   /* "Sin nucleo familiar" y "no pude preguntar si tienes nucleo" pintaban el
      mismo vacio, invitando a crear un hogar duplicado sobre uno que ya existe. */

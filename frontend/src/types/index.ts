@@ -113,14 +113,6 @@ export interface Preferencias {
   propia: boolean;
 }
 
-export interface AjusteGlobal {
-  id: number;
-  configKey: string;
-  value: string;
-  description?: string;
-  active: boolean;
-}
-
 export interface LineaDeAuditoria {
   id: number;
   actorUserId?: number;
@@ -337,11 +329,3 @@ export interface ScheduledFilter {
 }
 
 // ---- Dashboard ----
-export interface PendingMovement {
-  id: string;
-  description: string;
-  amount: number;
-  date: string;
-  categoryName?: string;
-  categoryType?: CategoryType;
-}

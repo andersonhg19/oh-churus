@@ -20,6 +20,7 @@ import { movementService } from '../../services/movementService';
 import { evaluar, mostrar, pulsar, tieneOperacion } from '../../utils/calculadora';
 import { fechaLocalISO, formatCurrency, formatDateShort } from '../../utils/format';
 import { Category, CategoryType, Movement } from '../../types';
+import { TOPE_DE_LISTA } from '../../utils/listas';
 
 interface Props {
   navigation: any;
@@ -79,6 +80,10 @@ const AnotarScreen: React.FC<Props> = ({ navigation, route }) => {
   const tipo: CategoryType = route.params?.tipo || 'EXPENSE';
 
   const [categorias, setCategorias] = useState<Category[]>([]);
+  /* Si las categorias no llegan, se dice y se puede reintentar: antes la hoja
+     quedaba vacia sin explicacion y no habia como anotar. */
+  const [sinCategorias, setSinCategorias] = useState(false);
+  const [intentoCategorias, setIntentoCategorias] = useState(0);
   const [categoria, setCategoria] = useState<Category | null>(null);
   const [expresion, setExpresion] = useState('');
   const [fecha, setFecha] = useState(fechaLocalISO());
@@ -105,20 +110,24 @@ const AnotarScreen: React.FC<Props> = ({ navigation, route }) => {
     if (!user) return;
     (async () => {
       try {
-        const r = await categoryService.getAll({ userId: user.userId, page: 0, size: 200 });
-        const lista: Category[] = (r.correct && r.object?.list) || [];
+        const r = await categoryService.getAll({ userId: user.userId, page: 0, size: TOPE_DE_LISTA });
+        if (!r.correct) throw new Error(r.message);
+        setSinCategorias(false);
+        const lista: Category[] = r.object?.list || [];
         const deEsteTipo = lista.filter((c) => c.type === tipo && c.active !== false)
           .sort((a, b) => a.name.localeCompare(b.name));
         setCategorias(deEsteTipo);
         /* Sin categoria pedida no se elige ninguna: con la primera por orden
            alfabetico ("Ahorro") un gasto podia quedar anotado como ahorro. */
         setCategoria(deEsteTipo.find((c) => String(c.id) === String(route.params?.categoriaId)) || null);
-      } catch {
+      } catch (err) {
+        console.warn('Anotar: no se pudieron traer las categorias', err);
         setCategorias([]);
+        setSinCategorias(true);
       }
     })();
     leerRecientes(tipo).then(setRecientes);
-  }, [user, tipo, route.params?.categoriaId]);
+  }, [user, tipo, route.params?.categoriaId, intentoCategorias]);
 
   const monto = evaluar(expresion);
   const idsAhorro = useMemo(() => new Set(ahorros.map((a) => a.id)), [ahorros]);
@@ -340,6 +349,14 @@ const AnotarScreen: React.FC<Props> = ({ navigation, route }) => {
 
       <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={styles.campos} keyboardShouldPersistTaps="handled">
         <AppText variant="caption" color={colors.textSecondary}>Categoría</AppText>
+        {sinCategorias && (
+          <TouchableOpacity style={[styles.campo, { backgroundColor: colors.surfaceLight, borderColor: colors.danger }]}
+            onPress={() => setIntentoCategorias((n) => n + 1)} accessibilityRole="button"
+            accessibilityLabel="No se pudieron traer las categorías. Reintentar">
+            <AppText variant="body" style={{ flex: 1 }} color={colors.danger}>No se pudieron traer las categorías</AppText>
+            <AppText variant="body" style={{ fontWeight: '700' }} color={colors.primary}>Reintentar</AppText>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={[styles.campo, { backgroundColor: colors.surfaceLight, borderColor: categoria ? colors.border : colors.primary }]}
           onPress={() => setEligiendoCategoria(true)} accessibilityRole="button"
           accessibilityLabel={categoria ? `Categoría ${categoria.name}. Cambiar la categoría` : 'Elegir la categoría'}>

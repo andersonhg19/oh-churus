@@ -7,6 +7,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useAlcance } from '../../contexts/AlcanceContext';
 import { formatDateShort } from '../../utils/format';
 import { volverOInicio } from '../../navigation/linking';
+import { textoLegibleSobre } from '../../theme/contraste';
 
 interface Props {
   titulo?: string;
@@ -52,6 +53,7 @@ const Encabezado: React.FC<Props> = ({ titulo, atras, conAlcance = true, conPeri
           <TouchableOpacity
             onPress={() => setEligiendo(true)}
             style={styles.titulo}
+            hitSlop={TOQUE_EXTRA_TITULO}
             accessibilityRole="button"
             accessibilityLabel={`Viendo ${etiquetaAlcance}. Cambiar de quién se ven las cifras`}
           >
@@ -65,7 +67,7 @@ const Encabezado: React.FC<Props> = ({ titulo, atras, conAlcance = true, conPeri
         )}
         {conPeriodo && (
           <View style={styles.periodo}>
-            <TouchableOpacity onPress={anterior} style={styles.flecha} accessibilityRole="button" accessibilityLabel="Periodo anterior">
+            <TouchableOpacity onPress={anterior} style={styles.flecha} hitSlop={TOQUE_EXTRA_FLECHA} accessibilityRole="button" accessibilityLabel="Periodo anterior">
               <Icono nombre="left" color={colors.textSecondary} tamano={18} />
             </TouchableOpacity>
             <AppText variant="caption" color={colors.textSecondary}>
@@ -73,6 +75,7 @@ const Encabezado: React.FC<Props> = ({ titulo, atras, conAlcance = true, conPeri
             </AppText>
             <TouchableOpacity
               onPress={siguiente}
+              hitSlop={TOQUE_EXTRA_FLECHA}
               disabled={!puedeSeguir}
               style={[styles.flecha, !puedeSeguir && { opacity: 0.3 }]}
               accessibilityRole="button"
@@ -88,8 +91,9 @@ const Encabezado: React.FC<Props> = ({ titulo, atras, conAlcance = true, conPeri
       <View style={styles.boton}>{derecha}</View>
 
       <Modal visible={eligiendo} transparent animationType="fade" onRequestClose={() => setEligiendo(false)}>
-        <TouchableOpacity style={styles.fondo} activeOpacity={1} onPress={() => setEligiendo(false)}
-          accessibilityRole="button" accessibilityLabel="Cerrar sin cambiar">
+        <View style={styles.fondo}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setEligiendo(false)}
+          accessibilityRole="button" accessibilityLabel="Cerrar sin cambiar" />
           <View style={[styles.hoja, { backgroundColor: colors.surface }]}>
             <AppText variant="subtitle" style={{ marginBottom: 8 }}>Ver las cifras de</AppText>
             {opciones.map((o) => (
@@ -101,20 +105,26 @@ const Encabezado: React.FC<Props> = ({ titulo, atras, conAlcance = true, conPeri
                 accessibilityState={{ selected: actual === o.clave }}
                 accessibilityLabel={`Ver ${o.nombre}`}
               >
-                <AppText variant="body" style={{ fontWeight: '700', color: actual === o.clave ? '#1A1405' : colors.text }}>
+                <AppText variant="body" style={{ fontWeight: '700', color: actual === o.clave ? textoLegibleSobre(colors.primary) : colors.text }}>
                   {o.nombre}
                 </AppText>
-                <AppText variant="caption" style={{ color: actual === o.clave ? '#1A1405' : colors.textSecondary }}>
+                <AppText variant="caption" style={{ color: actual === o.clave ? textoLegibleSobre(colors.primary) : colors.textSecondary }}>
                   {o.clave === 'HOGAR' ? 'Lo de los dos' : 'Lo que paga y le toca'}
                 </AppText>
               </TouchableOpacity>
             ))}
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
     </View>
   );
 };
+
+/* Lo mas tocado de la app, y se veia chico: las flechas median 36 y el
+   selector de alcance 32 de alto. Sin agrandar el dibujo (la barra no cabe),
+   el area que responde al dedo llega a 44. */
+const TOQUE_EXTRA_FLECHA = { top: 4, bottom: 4, left: 4, right: 4 };
+const TOQUE_EXTRA_TITULO = { top: 6, bottom: 6, left: 0, right: 0 };
 
 const styles = StyleSheet.create({
   barra: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingTop: 12, paddingBottom: 8 },

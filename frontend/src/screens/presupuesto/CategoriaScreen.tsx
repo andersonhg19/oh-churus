@@ -11,7 +11,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAlcance } from '../../contexts/AlcanceContext';
-import { useCarga, exigir } from '../../hooks/useCarga';
+import { useCarga, exigir, EsVigente } from '../../hooks/useCarga';
 import { estadoService, EstadoDelPeriodo } from '../../services/estadoService';
 import { budgetAllocationService } from '../../services/budgetAllocationService';
 import { movementService } from '../../services/movementService';
@@ -34,8 +34,9 @@ const CategoriaScreen: React.FC<{ navigation: any; route: any }> = ({ navigation
   const [fijando, setFijando] = useState(false);
   const [abierto, setAbierto] = useState<number | null>(null);
 
-  const traer = useCallback(async () => {
-    setEstado(exigir(await estadoService.periodo(corte, periodo.inicio, alcance)) || null);
+  const traer = useCallback(async (esVigente: EsVigente = () => true) => {
+    const e = await estadoService.periodo(corte, periodo.inicio, alcance);
+    if (esVigente()) setEstado(exigir(e) || null);
   }, [corte, periodo.inicio, alcance]);
   const { cargando, error, cargar } = useCarga(traer);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));

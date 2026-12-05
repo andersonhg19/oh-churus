@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, TextInput, Text, StyleSheet, KeyboardTypeOptions } from 'react-native';
+import { View, TextInput, Text, StyleSheet, KeyboardTypeOptions, TextInputProps } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { fontSize, fontWeight, spacing } from '../../theme';
 
@@ -12,6 +12,17 @@ interface InputProps {
   error?: string;
   keyboardType?: KeyboardTypeOptions;
   multiline?: boolean;
+  /**
+   * Pista para el gestor de contrasenas y el autocompletado del navegador
+   * ("email", "current-password", "new-password", "name"). Sin ella el celular
+   * no ofrece la clave guardada y hay que escribirla cada vez.
+   */
+  autoComplete?: TextInputProps['autoComplete'];
+  /** Un correo no empieza con mayuscula: "none" evita que el teclado la ponga. */
+  autoCapitalize?: TextInputProps['autoCapitalize'];
+  /** El boton "Ir"/"Siguiente" del teclado. Sin esto, "Ir" no enviaba el formulario. */
+  onSubmitEditing?: () => void;
+  returnKeyType?: TextInputProps['returnKeyType'];
   /**
    * El nombre que se OYE, cuando no coincide con el que se VE.
    *
@@ -37,6 +48,10 @@ const Input: React.FC<InputProps> = ({
   keyboardType = 'default',
   multiline = false,
   accessibilityLabel,
+  autoComplete,
+  autoCapitalize,
+  onSubmitEditing,
+  returnKeyType,
 }) => {
   const { colors } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
@@ -84,6 +99,10 @@ const Input: React.FC<InputProps> = ({
         secureTextEntry={secureTextEntry}
         keyboardType={keyboardType}
         multiline={multiline}
+        autoComplete={autoComplete}
+        autoCapitalize={autoCapitalize}
+        onSubmitEditing={onSubmitEditing}
+        returnKeyType={returnKeyType}
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
       />

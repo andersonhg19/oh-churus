@@ -1,11 +1,18 @@
 import React from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { ThemeProvider } from './src/contexts/ThemeContext';
+import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
 import { AuthProvider } from './src/contexts/AuthContext';
 import { ToastProvider } from './src/contexts/ToastContext';
 import { ToastContainer } from './src/components/organisms/ToastContainer';
 import AppNavigator from './src/navigation/AppNavigator';
 import ErrorBoundary from './src/components/organisms/ErrorBoundary';
+
+/* La barra de estado sigue al tema: con el tema claro, el texto claro fijo no
+   se leia sobre el fondo claro. */
+function BarraDeEstado() {
+  const { isDark } = useTheme();
+  return <StatusBar style={isDark ? 'light' : 'dark'} />;
+}
 
 export default function App() {
   return (
@@ -15,7 +22,7 @@ export default function App() {
       <ErrorBoundary nombre="App">
         <AuthProvider>
           <ToastProvider>
-            <StatusBar style="light" />
+            <BarraDeEstado />
             <AppNavigator />
             <ToastContainer />
           </ToastProvider>

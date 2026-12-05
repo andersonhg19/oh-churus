@@ -252,4 +252,28 @@ describe('Los recuadros de Inicio', () => {
     await findByLabelText(/^Ahorros:/);
     expect(queryByTestId('aviso-por-confirmar')).toBeNull();
   });
+
+  /* Abrir la app no espera a preparar el mes: se pide todo a la vez, y solo
+     si de verdad se creo o copio algo se vuelven a pedir las cifras. */
+  it('preparar el mes no frena las cifras: van a la vez', async () => {
+    const { prepararElMes } = require('../../services/prepararElMes');
+    let soltar: (v: boolean) => void = () => {};
+    (prepararElMes as jest.Mock).mockImplementationOnce(() => new Promise<boolean>((r) => { soltar = r; }));
+    const { findByLabelText } = pintar();
+    await waitFor(() => expect(estadoService.periodo).toHaveBeenCalledTimes(1));
+    expect(categoryService.getAll).toHaveBeenCalled();
+    expect(deudaService.todas).toHaveBeenCalled();
+    soltar(false);
+    expect(await findByLabelText(/^Mercado:/)).toBeTruthy();
+    expect(estadoService.periodo).toHaveBeenCalledTimes(1);
+  });
+
+  it('si preparar el mes creo pagos, las cifras se piden otra vez para que aparezcan', async () => {
+    const { prepararElMes } = require('../../services/prepararElMes');
+    (prepararElMes as jest.Mock).mockResolvedValueOnce(true);
+    const { findByLabelText } = pintar();
+    expect(await findByLabelText(/^Mercado:/)).toBeTruthy();
+    expect(estadoService.periodo).toHaveBeenCalledTimes(2);
+    expect(dashboardService.getPending).toHaveBeenCalledTimes(2);
+  });
 });

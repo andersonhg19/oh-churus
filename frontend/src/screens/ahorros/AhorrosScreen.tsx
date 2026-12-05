@@ -10,7 +10,7 @@ import EstadoError from '../../components/molecules/EstadoError';
 import EmptyState from '../../components/molecules/EmptyState';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAlcance } from '../../contexts/AlcanceContext';
-import { useCarga, exigir } from '../../hooks/useCarga';
+import { useCarga, exigir, EsVigente } from '../../hooks/useCarga';
 import { estadoService, CategoriaDelPeriodo } from '../../services/estadoService';
 import { formatCurrency } from '../../utils/format';
 import { diaMes } from '../deudas/fechas';
@@ -37,8 +37,10 @@ const AhorrosScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const [ahorros, setAhorros] = useState<CategoriaDelPeriodo[] | null>(null);
   const [abierto, setAbierto] = useState<number | null>(null);
 
-  const traer = useCallback(async () => {
-    const e = exigir(await estadoService.periodo(corte, periodo.inicio, alcance));
+  const traer = useCallback(async (esVigente: EsVigente = () => true) => {
+    const r = await estadoService.periodo(corte, periodo.inicio, alcance);
+    if (!esVigente()) return;
+    const e = exigir(r);
     setAhorros((e?.categories || []).filter((c) => c.kind === 'SAVING'));
   }, [corte, periodo.inicio, alcance]);
   const { cargando, refrescando, error, cargar, refrescar } = useCarga(traer);
@@ -59,7 +61,7 @@ const AhorrosScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       <EmptyState
         icon="🐷"
         title="Aún no hay ahorros"
-        message={'Un ahorro es una categoría de tipo Ahorro. Créala en Ajustes › Categorías, ponle una meta en el Presupuesto y deposita anotando un gasto en ella.'}
+        message={'Un ahorro nace de un programado de clase Ahorro: créalo en el menú › Programados, con la categoría donde guardas esa plata y lo que apartas cada mes. Después depositas anotando un gasto en esa categoría.'}
       />,
     );
   }

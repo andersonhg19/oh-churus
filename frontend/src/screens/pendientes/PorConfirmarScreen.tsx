@@ -13,13 +13,14 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAlcance } from '../../contexts/AlcanceContext';
-import { useCarga, exigir } from '../../hooks/useCarga';
+import { useCarga, exigir, EsVigente } from '../../hooks/useCarga';
 import { dashboardService } from '../../services/dashboardService';
 import { movementService } from '../../services/movementService';
 import { scheduledService } from '../../services/scheduledService';
 import { estadoService, CategoriaDelPeriodo } from '../../services/estadoService';
 import PlataPorSeparar, { BolsaElegida } from '../../components/molecules/PlataPorSeparar';
 import { fechaLocalISO, formatCurrency, formatDateShort } from '../../utils/format';
+import { textoLegibleSobre } from '../../theme/contraste';
 
 /** "1 confirmado", "3 confirmados": el aviso no puede decir "1 confirmados". */
 export const textoConfirmados = (n: number) => `${n} ${n === 1 ? 'confirmado' : 'confirmados'}`;
@@ -59,18 +60,21 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
   const [bolsa, setBolsa] = useState<BolsaElegida | null>(null);
   const [cambiandoBolsa, setCambiandoBolsa] = useState<BolsaElegida | null>(null);
 
-  const traer = useCallback(async () => {
+  const traer = useCallback(async (esVigente: EsVigente = () => true) => {
     if (!user) return;
-    setTodos(exigir(await dashboardService.getPending(user.userId, corte, periodo.inicio)) || []);
+    /* Las dos a la vez. Si el estado no carga, los pagos se siguen viendo: la
+       seccion de plata por separar solo no sale. */
+    const [p, e] = await Promise.all([
+      dashboardService.getPending(user.userId, corte, periodo.inicio),
+      Promise.resolve().then(() => estadoService.periodo(corte, periodo.inicio, { tipo: 'HOGAR' })).catch(() => null),
+    ]);
+    if (!esVigente()) return;
+    setTodos(exigir(p) || []);
     setMarcados({});
     setValores({});
-    /* Si el estado no carga, los pagos se siguen viendo: la seccion solo no sale. */
-    try {
-      const e = await estadoService.periodo(corte, periodo.inicio, { tipo: 'HOGAR' });
-      setBolsas(e?.correct ? e.object?.categories || [] : []);
-    } catch { setBolsas([]); }
+    setBolsas(e?.correct ? e.object?.categories || [] : []);
   }, [user, corte, periodo.inicio]);
-  const { cargando, error, cargar } = useCarga(traer);
+  const { cargando, actualizando, error, cargar } = useCarga(traer);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
   const deQuien = (m: Movement) => quien === 'DOS' ? true
@@ -173,7 +177,7 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
             <TouchableOpacity key={String(v)} style={[styles.pestana, soloMios === v && { backgroundColor: colors.primary }]}
               onPress={() => { setQuien(v ? 'MIOS' : 'DOS'); setMarcados({}); }} accessibilityRole="tab"
               accessibilityState={{ selected: soloMios === v }} accessibilityLabel={v ? 'Solo los míos' : 'Los de los dos'}>
-              <AppText variant="caption" style={{ fontWeight: '700', color: soloMios === v ? '#1A1405' : colors.textSecondary }}>
+              <AppText variant="caption" style={{ fontWeight: '700', color: soloMios === v ? textoLegibleSobre(colors.primary) : colors.textSecondary }}>
                 {v ? 'Los míos' : 'De los dos'}
               </AppText>
             </TouchableOpacity>
@@ -207,7 +211,7 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
         </View>
       )}
 
-      <ScrollView contentContainerStyle={styles.contenido}>
+      <ScrollView contentContainerStyle={[styles.contenido, actualizando && { opacity: 0.45 }]}>
         {lista.length === 0 && (
           <AppText variant="body" color={colors.textSecondary} style={{ textAlign: 'center', marginTop: 32 }}>
             {soloMios ? 'No tienes pagos por confirmar en este periodo.' : 'No hay pagos por confirmar en este periodo.'}
@@ -223,7 +227,7 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
                 accessibilityRole="checkbox" accessibilityState={{ checked: marcado }}
                 accessibilityLabel={`${marcado ? 'Desmarcar' : 'Marcar'} ${m.description || m.categoryName}`}>
                 <View style={[styles.check, { borderColor: marcado ? colors.income : colors.textMuted }, marcado && { backgroundColor: colors.income }]}>
-                  {marcado && <Icono nombre="check" color="#FFFFFF" tamano={16} />}
+                  {marcado && <Icono nombre="check" color={textoLegibleSobre(colors.income)} tamano={16} />}
                 </View>
               </TouchableOpacity>
               <TouchableOpacity style={styles.cuerpo} onPress={() => setAbierto(m)} accessibilityRole="button"
@@ -252,7 +256,7 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
           <TouchableOpacity style={[styles.boton, { backgroundColor: colors.income }]} onPress={() => confirmar(elegidos)}
             disabled={confirmando} accessibilityRole="button"
             accessibilityLabel={`Confirmar ${elegidos.length} ${elegidos.length === 1 ? 'pago' : 'pagos'} por ${formatCurrency(total)}`}>
-            <AppText variant="body" style={{ color: '#FFFFFF', fontWeight: '800' }}>
+            <AppText variant="body" style={{ color: textoLegibleSobre(colors.income), fontWeight: '800' }}>
               {confirmando ? 'Confirmando…' : `Confirmar ${elegidos.length} · ${formatCurrency(total)}`}
             </AppText>
           </TouchableOpacity>
@@ -260,7 +264,8 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
       )}
 
       <Modal visible={!!abierto} transparent animationType="slide" onRequestClose={() => setAbierto(null)}>
-        <TouchableOpacity style={styles.fondo} activeOpacity={1} onPress={() => setAbierto(null)} accessibilityRole="button" accessibilityLabel="Cerrar">
+        <View style={styles.fondo}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setAbierto(null)} accessibilityRole="button" accessibilityLabel="Cerrar" />
           <View style={[styles.hoja, { backgroundColor: colors.surface }]}>
             {abierto && (
               <>
@@ -281,11 +286,12 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
               </>
             )}
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
 
       <Modal visible={!!bolsa} transparent animationType="slide" onRequestClose={() => setBolsa(null)}>
-        <TouchableOpacity style={styles.fondo} activeOpacity={1} onPress={() => setBolsa(null)} accessibilityRole="button" accessibilityLabel="Cerrar">
+        <View style={styles.fondo}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setBolsa(null)} accessibilityRole="button" accessibilityLabel="Cerrar" />
           <View style={[styles.hoja, { backgroundColor: colors.surface }]}>
             {bolsa && (
               <>
@@ -303,7 +309,7 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
               </>
             )}
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
 
       <MontoModal visible={!!cambiandoBolsa} titulo={`${cambiandoBolsa?.item.name || 'Plata por separar'} este mes`}

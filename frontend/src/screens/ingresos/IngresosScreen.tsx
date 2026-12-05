@@ -7,7 +7,7 @@ import Encabezado from '../../components/molecules/Encabezado';
 import EstadoError from '../../components/molecules/EstadoError';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAlcance } from '../../contexts/AlcanceContext';
-import { useCarga, exigir } from '../../hooks/useCarga';
+import { useCarga, exigir, EsVigente } from '../../hooks/useCarga';
 import { estadoService, EstadoDelPeriodo, ElementoDelPlan } from '../../services/estadoService';
 import { formatCurrency, formatCompacto, formatDateShort } from '../../utils/format';
 import { ESTADOS_ELEMENTO, colorDeTono } from '../../utils/estadoTextos';
@@ -66,10 +66,11 @@ const IngresosScreen: React.FC<{ navigation: any }> = () => {
   const { alcance, corte, periodo } = useAlcance();
   const [estado, setEstado] = useState<EstadoDelPeriodo | null>(null);
 
-  const traer = useCallback(async () => {
-    setEstado(exigir(await estadoService.periodo(corte, periodo.inicio, alcance)) || null);
+  const traer = useCallback(async (esVigente: EsVigente = () => true) => {
+    const e = await estadoService.periodo(corte, periodo.inicio, alcance);
+    if (esVigente()) setEstado(exigir(e) || null);
   }, [corte, periodo.inicio, alcance]);
-  const { cargando, error, cargar } = useCarga(traer);
+  const { cargando, actualizando, error, cargar } = useCarga(traer);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
   const cabeza = <Encabezado titulo="Ingresos" atras />;
@@ -81,7 +82,7 @@ const IngresosScreen: React.FC<{ navigation: any }> = () => {
   return (
     <View style={[styles.pantalla, { backgroundColor: colors.background }]}>
       {cabeza}
-      <ScrollView contentContainerStyle={styles.contenido}>
+      <ScrollView contentContainerStyle={[styles.contenido, actualizando && { opacity: 0.45 }]}>
         <View style={[styles.resumen, { backgroundColor: colors.surfaceLight }]}>
           {[['Esperado', t.incomeExpected], ['Recibido', t.incomeReceived], ['Falta', t.incomePending]].map(([k, v]) => (
             <View key={k as string} style={{ flex: 1, gap: 2 }}>

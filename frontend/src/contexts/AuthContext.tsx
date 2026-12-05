@@ -94,6 +94,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
              con un rol por defecto, que seria regalar permisos que su token no
              dice que tenga. */
           setUser({ budgetStartDay: 1, roles: [], ...parsed });
+          /* Con sesion guardada la app abre YA: el dia de corte se refresca en
+             segundo plano. Antes el arranque esperaba esta peticion (hasta 15 s
+             si el servidor iba lento). Si el token ya no vale, el 401 de abajo
+             cierra la sesion igual que antes. */
+          setLoading(false);
 
           // Refrescar budgetStartDay desde el backend
           try {

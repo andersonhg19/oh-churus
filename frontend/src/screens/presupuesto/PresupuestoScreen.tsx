@@ -11,7 +11,7 @@ import { PALETA } from '../../components/molecules/DonaDeCategorias';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useAlcance } from '../../contexts/AlcanceContext';
-import { useCarga, exigir } from '../../hooks/useCarga';
+import { useCarga, exigir, EsVigente } from '../../hooks/useCarga';
 import { estadoService, EstadoDelPeriodo, CategoriaDelPeriodo } from '../../services/estadoService';
 import { budgetAllocationService } from '../../services/budgetAllocationService';
 import { formatCurrency, formatCompacto } from '../../utils/format';
@@ -20,6 +20,7 @@ import { categoryService } from '../../services/categoryService';
 import { useAuth } from '../../contexts/AuthContext';
 import { Category } from '../../types';
 import { ESTADOS, colorDeTono } from '../../utils/estadoTextos';
+import { TOPE_DE_LISTA } from '../../utils/listas';
 
 type Vista = 'PLAN' | 'REAL' | 'QUIEN';
 export const COLORES_PERSONA = ['#E8A838', '#8B7CF6', '#00CEC9', '#FF7675'];
@@ -44,10 +45,11 @@ const PresupuestoScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const [eligiendoNueva, setEligiendoNueva] = useState<Category[] | null>(null);
   const [nueva, setNueva] = useState<Category | null>(null);
 
-  const traer = useCallback(async () => {
-    setEstado(exigir(await estadoService.periodo(corte, periodo.inicio, alcance)) || null);
+  const traer = useCallback(async (esVigente: EsVigente = () => true) => {
+    const e = await estadoService.periodo(corte, periodo.inicio, alcance);
+    if (esVigente()) setEstado(exigir(e) || null);
   }, [corte, periodo.inicio, alcance]);
-  const { cargando, refrescando, error, cargar, refrescar } = useCarga(traer);
+  const { cargando, actualizando, refrescando, error, cargar, refrescar } = useCarga(traer);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
   const copiar = async () => {
@@ -86,7 +88,7 @@ const PresupuestoScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     if (!user) return;
     try {
       const [r, asignadas] = await Promise.all([
-        categoryService.getAll({ userId: user.userId, page: 0, size: 200 }),
+        categoryService.getAll({ userId: user.userId, page: 0, size: TOPE_DE_LISTA }),
         budgetAllocationService.list(user.userId, corte, periodo.inicio).catch(() => null),
       ]);
       const obj: any = asignadas?.object;
@@ -201,7 +203,7 @@ const PresupuestoScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   return (
     <View style={[styles.pantalla, { backgroundColor: colors.background }]}>
       {encabezado}
-      <ScrollView contentContainerStyle={styles.contenido}
+      <ScrollView contentContainerStyle={[styles.contenido, actualizando && { opacity: 0.45 }]}
         refreshControl={<RefreshControl refreshing={refrescando} onRefresh={refrescar} tintColor={colors.primary} />}>
         <View style={[styles.pestanas, { backgroundColor: colors.surfaceLight }]}>
           {(['PLAN', 'REAL', 'QUIEN'] as Vista[]).map((v) => (
@@ -250,7 +252,8 @@ const PresupuestoScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       </ScrollView>
 
       <Modal visible={!!eligiendoNueva} transparent animationType="slide" onRequestClose={() => setEligiendoNueva(null)}>
-        <TouchableOpacity style={styles.fondo} activeOpacity={1} onPress={() => setEligiendoNueva(null)} accessibilityRole="button" accessibilityLabel="Cerrar">
+        <View style={styles.fondo}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setEligiendoNueva(null)} accessibilityRole="button" accessibilityLabel="Cerrar" />
           <View style={[styles.hoja, { backgroundColor: colors.surface }]}>
             <AppText variant="subtitle">¿Qué categoría?</AppText>
             <ScrollView style={{ maxHeight: 360 }}>
@@ -271,7 +274,7 @@ const PresupuestoScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               )}
             </ScrollView>
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
       <MontoModal visible={!!nueva} titulo={`Presupuesto de ${nueva?.name || ''}`} textoListo="Guardar"
         onListo={presupuestar} onCerrar={() => setNueva(null)} />

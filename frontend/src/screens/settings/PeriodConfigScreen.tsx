@@ -10,6 +10,7 @@ import Button from '../../components/atoms/Button';
 import { spacing } from '../../theme';
 import { authService } from '../../services/authService';
 import { validateDayOfMonth } from '../../utils/validators';
+import { mensajeDelServidor } from '../../utils/mensajes';
 
 const PeriodConfigScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -43,7 +44,7 @@ const PeriodConfigScreen: React.FC = () => {
         showToast('error', 'Error', res.message);
       }
     } catch (err: any) {
-      showToast('error', 'Error', err.message || 'No se pudo actualizar');
+      showToast('error', 'Error', mensajeDelServidor(err, 'No se pudo actualizar'));
     } finally {
       setSaving(false);
     }

@@ -230,7 +230,7 @@ const TITULOS: Record<string, string> = {
 const nombreLegible = (nombre?: string) => (nombre && TITULOS[nombre]) || 'Oh Churus';
 
 const AppNavigator: React.FC = () => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { isAuthenticated, loading } = useAuth();
   const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
 
@@ -247,7 +247,7 @@ const AppNavigator: React.FC = () => {
       documentTitle={{ formatter: (options, route) => `${options?.title || nombreLegible(route?.name)} · Oh Churus` }}
       fallback={<Spinner fullScreen />}
       theme={{
-        dark: true,
+        dark: isDark,
         colors: { primary: colors.primary, background: colors.background, card: colors.surface, text: colors.text, border: colors.border, notification: colors.danger },
         fonts: {
           regular: { fontFamily: 'System', fontWeight: '400' },

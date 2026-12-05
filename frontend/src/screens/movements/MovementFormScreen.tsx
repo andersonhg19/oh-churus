@@ -24,6 +24,8 @@ import { useAccionUnica } from '../../hooks/useAccionUnica';
 import CirculoCategoria from '../../components/atoms/CirculoCategoria';
 import { validateAmount, validateDate, validateCategory, validateAll } from '../../utils/validators';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { mensajeDelServidor } from '../../utils/mensajes';
+import { TOPE_DE_LISTA } from '../../utils/listas';
 
 type RootStackParamList = {
   MainTabs: undefined;
@@ -52,6 +54,9 @@ const MovementFormScreen: React.FC<Props> = ({ navigation, route }) => {
   const isEdit = !!existing;
 
   const [allCategories, setAllCategories] = useState<Category[]>([]);
+  /* Sin categorias no se puede guardar: se dice y se puede reintentar. */
+  const [sinCategorias, setSinCategorias] = useState(false);
+  const [intentoCategorias, setIntentoCategorias] = useState(0);
   const [movementType, setMovementType] = useState<CategoryType>(existing?.categoryType || prefill?.type || 'EXPENSE');
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [amount, setAmount] = useState(existing ? String(existing.amount) : prefill?.amount ? String(prefill.amount) : '');
@@ -126,8 +131,10 @@ const MovementFormScreen: React.FC<Props> = ({ navigation, route }) => {
     const loadCategories = async () => {
       if (!user) return;
       try {
-        const res = await categoryService.getAll({ userId: user.userId, page: 0, size: 100 });
-        if (res.correct && res.object) {
+        const res = await categoryService.getAll({ userId: user.userId, page: 0, size: TOPE_DE_LISTA });
+        if (!res.correct) throw new Error(res.message);
+        setSinCategorias(false);
+        if (res.object) {
           const list = res.object.list || [];
           setAllCategories(list);
           /* El sub-gasto va en la categoria de su padre: el formulario la
@@ -142,12 +149,13 @@ const MovementFormScreen: React.FC<Props> = ({ navigation, route }) => {
             }
           }
         }
-      } catch {
-        // silent
+      } catch (err) {
+        console.warn('Movimiento: no se pudieron traer las categorias', err);
+        setSinCategorias(true);
       }
     };
     loadCategories();
-  }, [user, existing, parentMovement, prefill]);
+  }, [user, existing, parentMovement, prefill, intentoCategorias]);
 
   const filteredCategories = allCategories.filter(c => c.type === movementType);
 
@@ -178,7 +186,7 @@ const MovementFormScreen: React.FC<Props> = ({ navigation, route }) => {
         showToast('error', 'Error', res.message);
       }
     } catch (err: any) {
-      showToast('error', 'Error', err.message || 'No se pudo eliminar');
+      showToast('error', 'Error', mensajeDelServidor(err, 'No se pudo eliminar'));
     }
   }, [existing, navigation, showToast]);
 
@@ -219,7 +227,7 @@ const MovementFormScreen: React.FC<Props> = ({ navigation, route }) => {
         showToast('error', 'Error', res.message);
       }
     } catch (err: any) {
-      showToast('error', 'Error', err.message || 'No se pudo guardar');
+      showToast('error', 'Error', mensajeDelServidor(err, 'No se pudo guardar'));
     }
   }, [selectedCategory, amount, date, description, confirmed, delAhorro, conTarjeta, cuotas, movementType, isEdit, existing, parentMovement, user, navigation, showToast]);
 
@@ -430,7 +438,15 @@ const MovementFormScreen: React.FC<Props> = ({ navigation, route }) => {
           </>
         );
       })()}
-      {!parentMovement && filteredCategories.length === 0 && (
+      {!parentMovement && sinCategorias && (
+        <TouchableOpacity onPress={() => setIntentoCategorias((n) => n + 1)} accessibilityRole="button"
+          accessibilityLabel="No se pudieron traer las categorías. Reintentar"
+          style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, padding: spacing.sm, gap: spacing.sm }}>
+          <AppText variant="caption" color={colors.danger} style={{ flex: 1 }}>No se pudieron traer las categorías</AppText>
+          <AppText variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>Reintentar</AppText>
+        </TouchableOpacity>
+      )}
+      {!parentMovement && !sinCategorias && filteredCategories.length === 0 && (
         <AppText variant="caption" color={colors.textMuted} style={{ padding: spacing.sm }}>
           Sin categorias de {movementType === 'INCOME' ? 'ingreso' : 'gasto'}
         </AppText>

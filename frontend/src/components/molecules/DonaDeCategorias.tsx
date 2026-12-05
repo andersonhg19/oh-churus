@@ -214,7 +214,7 @@ const DonaDeCategorias: React.FC<Props> = ({
             linea, 8,6 M de ingresos contra 4 M de gastos parecian 4,6 M
             libres cuando 3 M ya estaban en el ahorro (ola 7.11). */}
         {ahorrado > 0 && (
-          <AppText style={{ color: colors.primary, fontWeight: '700', fontSize: Math.max(12, tamano * 0.7) }} numberOfLines={1}
+          <AppText style={{ color: colors.primary, fontWeight: '700', fontSize: Math.max(14, tamano * 0.7) }} numberOfLines={1}
             testID="dona-ahorrado">
             {formatCompacto(ahorrado)} ahorrado
           </AppText>

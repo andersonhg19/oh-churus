@@ -91,6 +91,9 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
             onChangeText={setEmail}
             placeholder="tu@correo.com"
             keyboardType="email-address"
+            autoComplete="email"
+            autoCapitalize="none"
+            returnKeyType="next"
             error={errors.email}
           />
           <Input
@@ -99,6 +102,10 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
             onChangeText={setPassword}
             placeholder="Tu contraseña"
             secureTextEntry
+            autoComplete="current-password"
+            autoCapitalize="none"
+            returnKeyType="go"
+            onSubmitEditing={handleLogin}
             error={errors.password}
           />
           <Button

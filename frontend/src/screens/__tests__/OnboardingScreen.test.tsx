@@ -11,9 +11,9 @@ describe('OnboardingScreen', () => {
   it('renders the first step and advances with Siguiente', () => {
     const onComplete = jest.fn();
     const { getByText } = render(<OnboardingScreen onComplete={onComplete} />, { wrapper: Wrapper });
-    expect(getByText('Bienvenido a Oh Churus!')).toBeTruthy();
+    expect(getByText('¡Bienvenido a Oh Churus!')).toBeTruthy();
     fireEvent.press(getByText('Siguiente'));
-    expect(getByText('Organiza por categorias')).toBeTruthy();
+    expect(getByText('Organiza por categorías')).toBeTruthy();
   });
 
   it('skips and calls onComplete', async () => {
@@ -33,5 +33,11 @@ describe('OnboardingScreen', () => {
     fireEvent.press(getByText('Siguiente'));
     fireEvent.press(getByText('Comenzar'));
     await waitFor(() => expect(onComplete).toHaveBeenCalled());
+  });
+
+  it('habla de lo que la app hace hoy: nada de salud ni habitos, que eran de otra app', () => {
+    const { getByText, queryByText } = render(<OnboardingScreen onComplete={jest.fn()} />, { wrapper: Wrapper });
+    expect(getByText(/finanzas del hogar/)).toBeTruthy();
+    expect(queryByText(/salud|h[aá]bitos/i)).toBeNull();
   });
 });

@@ -10,7 +10,7 @@ import EmptyState from '../../components/molecules/EmptyState';
 import CapsuleToggle from '../../components/molecules/CapsuleToggle';
 import { spacing } from '../../theme';
 import { planService, PlanItem, PlanWindow, Quincena, Responsabilidades } from '../../services/planService';
-import { useCarga, exigir } from '../../hooks/useCarga';
+import { useCarga, exigir, EsVigente } from '../../hooks/useCarga';
 import { formatCurrency, fechaLocalISO, getMonthName, fechaHumana, humanizarAviso, plural } from '../../utils/format';
 import CirculoCategoria from '../../components/atoms/CirculoCategoria';
 import { useFocusEffect } from '@react-navigation/native';
@@ -24,7 +24,7 @@ import { useFocusEffect } from '@react-navigation/native';
  * (ver PlanFinancieroService): aqui no se suma nada a mano, para que esta
  * pantalla y la de Presupuesto no puedan contar historias distintas.
  *
- * "Disponible para gastar" NO es el saldo del banco: es el saldo menos lo que
+ * "Queda libre" NO es el saldo del banco: es lo que llega menos lo que
  * todavia tiene que salir antes del siguiente pago. Confundir los dos es
  * justo el error que esta pantalla viene a evitar.
  */
@@ -55,17 +55,21 @@ const PlanScreen: React.FC = () => {
   const [hogar, setHogar] = useState<Responsabilidades | null>(null);
   const [proyeccion, setProyeccion] = useState<PlanWindow[]>([]);
 
-  const traer = useCallback(async () => {
+  const traer = useCallback(async (esVigente: EsVigente = () => true) => {
     if (vista === 'quincena') {
-      setQuincena(exigir(await planService.quincena()) || null);
+      const r = await planService.quincena();
+      if (esVigente()) setQuincena(exigir(r) || null);
     } else if (vista === 'calendario') {
       const desde = fechaLocalISO(mes);
       const hasta = fechaLocalISO(new Date(mes.getFullYear(), mes.getMonth() + 1, 0));
-      setCalendario(exigir(await planService.calendar(desde, hasta))?.items || []);
+      const r = await planService.calendar(desde, hasta);
+      if (esVigente()) setCalendario(exigir(r)?.items || []);
     } else if (vista === 'hogar') {
-      setHogar(exigir(await planService.responsibilities(budgetDay)) || null);
+      const r = await planService.responsibilities(budgetDay);
+      if (esVigente()) setHogar(exigir(r) || null);
     } else {
-      setProyeccion(exigir(await planService.projection(budgetDay, 3)) || []);
+      const r = await planService.projection(budgetDay, 3);
+      if (esVigente()) setProyeccion(exigir(r) || []);
     }
   }, [vista, mes, budgetDay]);
 

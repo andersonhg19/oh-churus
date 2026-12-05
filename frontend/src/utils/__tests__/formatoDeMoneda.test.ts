@@ -1,4 +1,4 @@
-import { formatCurrency, configurarFormatoDeMoneda, formatoDeMoneda } from '../format';
+import { formatCurrency, formatCompacto, configurarFormatoDeMoneda, formatoDeMoneda } from '../format';
 
 /**
  * El formateador de importes despues de la ola 4: la moneda ya no esta escrita
@@ -56,5 +56,16 @@ describe('formato de moneda', () => {
   it('un locale que este movil no conozca no deja a nadie sin cifra', () => {
     configurarFormatoDeMoneda({ locale: 'xx-XX-inventado', decimalPlaces: 2 });
     expect(formatCurrency(1000)).toContain('1000.00');
+  });
+
+  /* El recuadro estrecho escribia "$" y "es-CO" a mano: con otra moneda
+     configurada, la dona decia pesos y el resto de la app decia otra cosa. */
+  it('lo compacto ("M", "mil") usa la misma moneda que el resto', () => {
+    expect(formatCompacto(7960000)).toBe('$7,96 M');
+    expect(formatCompacto(85000)).toBe('$85 mil');
+    configurarFormatoDeMoneda({ currency: 'EUR', decimalPlaces: 2, locale: 'es-ES' });
+    expect(formatCompacto(7960000)).toBe('€7,96 M');
+    configurarFormatoDeMoneda({ currency: 'JPY' });
+    expect(formatCompacto(85000)).toBe('JPY 85 mil');
   });
 });

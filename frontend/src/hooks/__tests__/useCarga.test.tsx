@@ -1,5 +1,5 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
-import { useCarga, exigir, errorDeCarga, mensajeDeError, MENSAJE_ERROR_POR_DEFECTO } from '../useCarga';
+import { useCarga, exigir, errorDeCarga, mensajeDeError, MENSAJE_ERROR_POR_DEFECTO, ESPERA_PARA_ATENUAR_MS } from '../useCarga';
 
 describe('exigir', () => {
   it('devuelve el object cuando la respuesta es correcta', () => {
@@ -75,5 +75,67 @@ describe('useCarga', () => {
     expect(result.current.cargando).toBe(false);
     expect(result.current.refrescando).toBe(false);
     expect(tarea).toHaveBeenCalledTimes(2);
+  });
+
+  /* Dos toques seguidos en las flechas del periodo: la respuesta que llega de
+     ultima no es la que se pidio de ultima. */
+  it('una respuesta vieja que llega tarde no pisa a la nueva', async () => {
+    const soltar: Array<() => void> = [];
+    const escrito: string[] = [];
+    let pedido = 0;
+    const tarea = jest.fn(async (esVigente: () => boolean) => {
+      const cual = ++pedido === 1 ? 'noviembre' : 'diciembre';
+      await new Promise<void>((r) => soltar.push(r));
+      if (esVigente()) escrito.push(cual);
+    });
+    const { result } = renderHook(() => useCarga(tarea));
+    let primera: Promise<void>; let segunda: Promise<void>;
+    act(() => { primera = result.current.cargar(); });
+    act(() => { segunda = result.current.cargar(); });
+    // Llega primero la segunda (diciembre) y despues, tarde, la primera (noviembre).
+    await act(async () => { soltar[1](); await segunda; });
+    expect(result.current.cargando).toBe(false);
+    await act(async () => { soltar[0](); await primera; });
+    expect(escrito).toEqual(['diciembre']);
+    expect(result.current.cargando).toBe(false);
+  });
+
+  it('el error de una carga vieja no se pinta sobre la nueva', async () => {
+    const soltar: Array<(falla: boolean) => void> = [];
+    const tarea = jest.fn(async () => {
+      const falla = await new Promise<boolean>((r) => soltar.push(r));
+      if (falla) throw errorDeCarga('Fallo la carga vieja');
+    });
+    const { result } = renderHook(() => useCarga(tarea));
+    let primera: Promise<void>; let segunda: Promise<void>;
+    act(() => { primera = result.current.cargar(); });
+    act(() => { segunda = result.current.cargar(); });
+    await act(async () => { soltar[1](false); await segunda; });
+    await act(async () => { soltar[0](true); await primera; });
+    expect(result.current.error).toBeNull();
+  });
+
+  it('si la carga se demora avisa que esta actualizando, y una rapida no parpadea', async () => {
+    jest.useFakeTimers();
+    try {
+      let soltar: () => void = () => {};
+      const tarea = jest.fn(() => new Promise<void>((r) => { soltar = r; }));
+      const { result } = renderHook(() => useCarga(tarea));
+      let carga: Promise<void>;
+      act(() => { carga = result.current.cargar(); });
+      expect(result.current.actualizando).toBe(false);
+      act(() => { jest.advanceTimersByTime(ESPERA_PARA_ATENUAR_MS + 10); });
+      expect(result.current.actualizando).toBe(true);
+      await act(async () => { soltar(); await carga; });
+      expect(result.current.actualizando).toBe(false);
+
+      // Una carga que responde enseguida nunca llega a encenderlo.
+      act(() => { carga = result.current.cargar(); });
+      await act(async () => { soltar(); await carga; });
+      act(() => { jest.advanceTimersByTime(ESPERA_PARA_ATENUAR_MS * 2); });
+      expect(result.current.actualizando).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

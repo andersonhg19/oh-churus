@@ -76,6 +76,8 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
             value={name}
             onChangeText={setName}
             placeholder="Tu nombre"
+            autoComplete="name"
+            returnKeyType="next"
             error={errors.name}
           />
           <Input
@@ -84,6 +86,9 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
             onChangeText={setEmail}
             placeholder="tu@correo.com"
             keyboardType="email-address"
+            autoComplete="email"
+            autoCapitalize="none"
+            returnKeyType="next"
             error={errors.email}
           />
           <Input
@@ -92,6 +97,10 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
             onChangeText={setPassword}
             placeholder="Mínimo 8, con letras y números"
             secureTextEntry
+            autoComplete="new-password"
+            autoCapitalize="none"
+            returnKeyType="go"
+            onSubmitEditing={handleRegister}
             error={errors.password}
           />
           <Button

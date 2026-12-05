@@ -18,6 +18,8 @@ import CirculoCategoria from '../../components/atoms/CirculoCategoria';
 import { getFrequencyLabel } from '../../utils/labels';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { mensajeDelServidor } from '../../utils/mensajes';
+import { TOPE_DE_LISTA, hayMasDe, AVISO_LISTA_INCOMPLETA } from '../../utils/listas';
 
 const CLASE_CORTA: Record<string, string> = {
   DEDUCTION: 'Descuento de nómina', SAVING: 'Ahorro', PROVISION: 'Plata separada (sin pago por confirmar)', PAYMENT: 'Pago',
@@ -35,6 +37,7 @@ const ScheduledScreen: React.FC<Props> = ({ navigation }) => {
   const { showToast } = useToast();
   const { user } = useAuth();
   const [items, setItems] = useState<ScheduledMovement[]>([]);
+  const [incompleta, setIncompleta] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [propuestas, setPropuestas] = useState<ProposedOccurrence[]>([]);
   const [propuestasTotal, setPropuestasTotal] = useState(0);
@@ -45,9 +48,11 @@ const ScheduledScreen: React.FC<Props> = ({ navigation }) => {
     const res = await scheduledService.getAll({
       userId: user.userId,
       page: 0,
-      size: 50,
+      size: TOPE_DE_LISTA,
     });
-    setItems(exigir(res)?.list || []);
+    const pagina = exigir(res);
+    setItems(pagina?.list || []);
+    setIncompleta(hayMasDe(pagina));
   }, [user]);
 
   const { cargando, refrescando, error, cargar, refrescar } = useCarga(traerProgramados);
@@ -75,7 +80,7 @@ const ScheduledScreen: React.FC<Props> = ({ navigation }) => {
         showToast('error', 'Error', res.message);
       }
     } catch (err: any) {
-      showToast('error', 'Error', err.message || 'No se pudieron crear los pagos');
+      showToast('error', 'Error', mensajeDelServidor(err, 'No se pudieron crear los pagos'));
     } finally {
       setGenerating(false);
     }
@@ -103,13 +108,15 @@ const ScheduledScreen: React.FC<Props> = ({ navigation }) => {
         showToast('error', 'Error', res.message);
       }
     } catch (err: any) {
-      showToast('error', 'Error', err.message || 'No se pudo registrar');
+      showToast('error', 'Error', mensajeDelServidor(err, 'No se pudo registrar'));
     } finally {
       setRegistrando(false);
     }
   };
 
-  if (cargando) return <Spinner fullScreen />;
+  /* Al volver del formulario la lista se queda (y conserva su posicion): el
+     spinner de pantalla completa es solo para la primera carga. */
+  if (cargando && items.length === 0) return <Spinner fullScreen />;
 
   if (error) {
     return (
@@ -140,6 +147,12 @@ const ScheduledScreen: React.FC<Props> = ({ navigation }) => {
           />
         </View>
       </View>
+
+      {incompleta && (
+        <AppText variant="caption" color={colors.warning} style={{ paddingHorizontal: 16 }}>
+          {AVISO_LISTA_INCOMPLETA}
+        </AppText>
+      )}
 
       {propuestas.length > 0 && (
         <Card style={[styles.revisionCard, { borderColor: colors.warning || colors.expense }]}>

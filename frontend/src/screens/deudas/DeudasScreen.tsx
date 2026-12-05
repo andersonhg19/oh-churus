@@ -23,6 +23,7 @@ import { diaMes, mesAnio } from './fechas';
 import Hoja from './Hoja';
 import FormTarjeta, { DatosTarjeta } from './FormTarjeta';
 import FormPagoTarjeta, { pagableHoy } from './FormPagoTarjeta';
+import { TOPE_DE_LISTA } from '../../utils/listas';
 
 type Accion =
   | { tipo: 'borrar'; tarjeta: Tarjeta }
@@ -107,7 +108,7 @@ const DeudasScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     if (categorias.length) return;
     try {
       /* El servidor saca de quien son por el token; el userId es solo el filtro de siempre. */
-      const r = await categoryService.getAll({ userId: user?.userId, page: 0, size: 200 } as any);
+      const r = await categoryService.getAll({ userId: user?.userId, page: 0, size: TOPE_DE_LISTA } as any);
       setCategorias(((r.correct && r.object?.list) || [])
         .filter((c: any) => c.type === 'EXPENSE' && c.active !== false)
         .map((c: any) => ({ id: String(c.id), name: c.name })));

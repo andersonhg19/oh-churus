@@ -188,4 +188,20 @@ describe('MovementFormScreen', () => {
     fireEvent.press(getByText('Guardar'));
     await waitFor(() => expect(showToastSpy).toHaveBeenCalledWith('error', 'Error', 'boom'));
   });
+
+  /* Antes el fallo se tragaba ("// silent") y la lista de categorias quedaba
+     vacia sin explicacion: no habia como guardar ni por que. */
+  it('si las categorias no llegan lo dice y se puede reintentar', async () => {
+    const { categoryService } = require('../../services/categoryService');
+    (categoryService.getAll as jest.Mock).mockRejectedValueOnce(new Error('Network Error'));
+    const route = { params: {} } as any;
+    const { findByLabelText, getByLabelText, queryByLabelText } = render(
+      <MovementFormScreen navigation={mockNavigation} route={route} />,
+      { wrapper: Wrapper },
+    );
+    expect(await findByLabelText('No se pudieron traer las categorías. Reintentar')).toBeTruthy();
+    fireEvent.press(getByLabelText('No se pudieron traer las categorías. Reintentar'));
+    await waitFor(() => expect(categoryService.getAll).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(queryByLabelText('No se pudieron traer las categorías. Reintentar')).toBeNull());
+  });
 });

@@ -11,7 +11,7 @@ import { PALETA } from '../../components/molecules/DonaDeCategorias';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAlcance } from '../../contexts/AlcanceContext';
-import { useCarga, exigir } from '../../hooks/useCarga';
+import { useCarga, exigir, EsVigente } from '../../hooks/useCarga';
 import { movementService } from '../../services/movementService';
 import { categoryService } from '../../services/categoryService';
 import { estadoService, ElementoDelPlan } from '../../services/estadoService';
@@ -19,6 +19,8 @@ import { formatCurrency, formatDateShort } from '../../utils/format';
 import { comoSePago } from '../../utils/medioDePago';
 import { useAhorros, useMisTarjetas } from '../../hooks/useAhorros';
 import { Category, Movement } from '../../types';
+import { TOPE_DE_LISTA } from '../../utils/listas';
+import { textoLegibleSobre } from '../../theme/contraste';
 
 type Tipo = 'EXPENSE' | 'INCOME' | 'TODOS';
 type Vista = 'CATEGORIA' | 'FECHA';
@@ -81,13 +83,14 @@ const MovimientosScreen: React.FC<{ navigation: any; route?: any }> = ({ navigat
   const ahorros = useAhorros();
   const tarjetas = useMisTarjetas();
 
-  const traer = useCallback(async () => {
+  const traer = useCallback(async (esVigente: EsVigente = () => true) => {
     if (!user) return;
     const [m, c, e] = await Promise.all([
       movementService.getAll({ userId: user.userId, startDate: periodo.inicio, endDate: periodo.fin, page: 0, size: 500 }),
-      categoryService.getAll({ userId: user.userId, page: 0, size: 200 }),
+      categoryService.getAll({ userId: user.userId, page: 0, size: TOPE_DE_LISTA }),
       estadoService.periodo(corte, periodo.inicio, alcance).catch(() => null),
     ]);
+    if (!esVigente()) return;
     setMovs(exigir(m)?.list || []);
     setCategorias(exigir(c)?.list || []);
     /* Lo liberado del todo ya no es un movimiento activo, pero tiene que
@@ -97,7 +100,7 @@ const MovimientosScreen: React.FC<{ navigation: any; route?: any }> = ({ navigat
       .filter((it) => it.status === 'LIBERADO' && (alcance.tipo === 'HOGAR' || String(it.payerUserId) === String(alcance.userId)))
       .map((it) => ({ ...it, categoryId: cat.categoryId }))));
   }, [user, periodo.inicio, periodo.fin, corte, alcance]);
-  const { cargando, refrescando, error, cargar, refrescar } = useCarga(traer);
+  const { cargando, actualizando, refrescando, error, cargar, refrescar } = useCarga(traer);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
   const grupos = useMemo(() => {
@@ -199,14 +202,14 @@ const MovimientosScreen: React.FC<{ navigation: any; route?: any }> = ({ navigat
   return (
     <View style={[styles.pantalla, { backgroundColor: colors.background }]}>
       {cabeza}
-      <ScrollView contentContainerStyle={styles.contenido}
+      <ScrollView contentContainerStyle={[styles.contenido, actualizando && { opacity: 0.45 }]}
         refreshControl={<RefreshControl refreshing={refrescando} onRefresh={refrescar} tintColor={colors.primary} />}>
         <View style={[styles.pestanas, { backgroundColor: colors.surfaceLight }]}>
           {(['EXPENSE', 'INCOME', 'TODOS'] as Tipo[]).map((t) => (
             <TouchableOpacity key={t} style={[styles.pestana, tipo === t && { backgroundColor: t === 'EXPENSE' ? colors.expense : t === 'INCOME' ? colors.income : colors.primary }]}
               onPress={() => setTipo(t)} accessibilityRole="tab" accessibilityState={{ selected: tipo === t }}
               accessibilityLabel={t === 'EXPENSE' ? 'Ver los gastos' : t === 'INCOME' ? 'Ver los ingresos' : 'Ver todos los movimientos'}>
-              <AppText variant="caption" style={{ fontWeight: '700', color: tipo === t ? (t === 'TODOS' ? '#1A1405' : '#FFFFFF') : colors.textSecondary }}>
+              <AppText variant="caption" style={{ fontWeight: '700', color: tipo === t ? textoLegibleSobre(t === 'EXPENSE' ? colors.expense : t === 'INCOME' ? colors.income : colors.primary) : colors.textSecondary }}>
                 {t === 'EXPENSE' ? 'Gastos' : t === 'INCOME' ? 'Ingresos' : 'Todos'}
               </AppText>
             </TouchableOpacity>
@@ -370,7 +373,7 @@ const styles = StyleSheet.create({
   cabecera: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   expandir: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   vistas: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  vista: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40, borderRadius: 10, borderWidth: 1 },
+  vista: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, borderRadius: 10, borderWidth: 1 },
   dia: { marginTop: 8 },
   cabezaDia: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1 },
   movFecha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 56 },

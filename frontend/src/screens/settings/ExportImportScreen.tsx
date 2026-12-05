@@ -10,6 +10,7 @@ import PeriodNavigator from '../../components/molecules/PeriodNavigator';
 import { spacing } from '../../theme';
 import { getStartOfPeriod, getEndOfPeriod, navigatePeriod } from '../../utils/periodUtils';
 import api from '../../services/api';
+import { mensajeDelServidor } from '../../utils/mensajes';
 
 /**
  * Devuelve el mensaje de error si la respuesta del Excel es en realidad un
@@ -43,6 +44,9 @@ const leerFalloEnJson = async (datos: any): Promise<string | null> => {
  * usaba; el nombre de la pantalla (y su ruta, ExportImport) se conserva para
  * que el menu sembrado en auth-service siga apuntando aqui.
  */
+export const TIEMPO_PARA_EXPORTAR_MS = 60000;
+export const ESPERA_PARA_SOLTAR_EL_ARCHIVO_MS = 60000;
+
 const ExportImportScreen: React.FC<{ navigation?: any }> = () => {
   const { colors } = useTheme();
   const { showToast } = useToast();
@@ -61,7 +65,9 @@ const ExportImportScreen: React.FC<{ navigation?: any }> = () => {
       const response = await api.post(
         '/BUDGET-SERVICE/oh-churus/v1/export/excel',
         { userId: user?.userId, budgetStartDay: budgetDay, referenceDate: exportPeriodStart },
-        { responseType: 'blob' },
+        /* Generar el Excel tarda mas que una consulta: con los 15 s generales
+           de la api, un periodo cargado podia cortarse a mitad. */
+        { responseType: 'blob', timeout: TIEMPO_PARA_EXPORTAR_MS },
       );
 
       /* Cuando falla la generacion, el backend responde HTTP 200 con un
@@ -87,13 +93,15 @@ const ExportImportScreen: React.FC<{ navigation?: any }> = () => {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        URL.revokeObjectURL(url);
+        /* Revocar enseguida cancelaba la descarga en Safari de iPhone, que la
+           arranca despues del click: se suelta el archivo un rato mas tarde. */
+        setTimeout(() => URL.revokeObjectURL(url), ESPERA_PARA_SOLTAR_EL_ARCHIVO_MS);
         showToast('success', 'Exportado', 'Excel descargado');
       } else {
         showToast('info', 'Info', 'Descarga disponible solo en version web');
       }
     } catch (err: any) {
-      showToast('error', 'Error', err.message || 'No se pudo exportar');
+      showToast('error', 'Error', mensajeDelServidor(err, 'No se pudo exportar'));
     } finally {
       setExporting(false);
     }

@@ -620,7 +620,13 @@ ocurrencia. Cuenta como gasto de este mes y la deuda termina antes.
 
 `HouseholdServiceImpl`:
 - Crear: quien crea es `OWNER`.
-- Invitar: solo el OWNER, por **correo** (el id lo resuelve auth-service vía `DirectorioDeUsuarios`), y solo a quien **no** pertenece a ningún hogar activo. Mismo mensaje para "no existe" y "ya tiene hogar" (no revelar correos registrados).
+- Invitar (`InvitacionesAlHogarService`): solo el OWNER, por **correo** o con un **código** (`XXXX-XXXX`, un uso, 7 días, guardado como hash). **Nadie entra sin aceptar**: la invitación queda pendiente y la persona la acepta o rechaza desde su pantalla de Hogar, o pega el código. Aceptar exige no estar ya en un hogar activo (una persona = un hogar). Invitar responde lo mismo exista o no el correo. 5 códigos fallidos en 15 min → 429.
+- Borrar la cuenta (`BorradoDeCuentaService` en auth + `BorradoDeDatosService` en budget): contraseña + escribir `BORRAR`; solo si `BORRAR_CUENTA_HABILITADO`. Nunca afecta a la otra persona:
+  - Si el hogar tiene más miembros, **lo común pasa al heredero** (el OWNER, o el miembro más antiguo, que queda OWNER): categorías del hogar creadas por quien se va, sus programados, pendientes y asignaciones en ellas. Lo ya confirmado en categorías del hogar **se conserva** (es historia común). Donde era "quien paga", queda vacío.
+  - Si estaba sola, el hogar se cierra (`active=false`).
+  - Todo lo personal se borra (movimientos, programados, tarjetas y sus pagos, asignaciones, bolsas, categorías; las que otros aún referencian se desactivan).
+  - En auth la cuenta se **anonimiza** (nombre "Cuenta borrada", correo `cuenta-borrada-<id>@borrada.invalid`, clave aleatoria, sin roles, inactiva) y la auditoría pierde el correo real. Si budget falla, no cambia nada.
+  - No se puede borrar la última cuenta ADMIN.
 - Salir/expulsar: el OWNER saca, o uno mismo se sale; el OWNER no se puede sacar. Al salir, `limpiarRastroDelExpulsado`: sus subcategorías personales colgadas de categorías del hogar suben a raíz, y sus asignaciones sobre lo del hogar se desactivan.
 - Apodo (`displayName`): lo pone el OWNER o el propio miembro. Es el nombre que se ve en pantalla (budget-service no puede leer el nombre de la cuenta del otro, V10).
 

@@ -65,7 +65,7 @@ Google y Apple prueban la app con una cuenta que les das. Debe tener datos de ej
 - [ ] Crear una segunda cuenta demo (registro abierto, con un correo de pruebas del dueño) para mostrar el hogar compartido: desde la primera cuenta generar el código de invitación y aceptarlo desde la segunda. Anotar algo en una categoría del hogar.
 - [ ] Poner usuario y clave en **Play Console › Contenido de la app › Acceso a la app (App access)**.
 - [ ] Poner usuario y clave en **App Store Connect › la versión › App Review Information** (Sign-in required).
-- [ ] Explicar en las notas para revisores cómo ver el hogar compartido y dónde está "Borrar mi cuenta" (Ajustes › Privacidad y datos). Pedir que no borren la cuenta demo, o tener cómo recrearla.
+- [ ] Explicar en las notas para revisores cómo ver el hogar compartido y dónde está "Borrar mi cuenta" (Ajustes › Mi cuenta y privacidad). Pedir que no borren la cuenta demo, o tener cómo recrearla.
 - [ ] **Cambiar la clave de la cuenta demo cuando termine la revisión.**
 
 ## 4. Configuración de compilación (Expo / EAS)
@@ -170,7 +170,7 @@ Revisar cada captura antes de subirla: nada de nombres, correos o montos reales,
 
 ## 9. Qué quedó hecho en el código en esta rama
 
-- Borrado de cuenta en Ajustes › Privacidad y datos (contraseña + escribir BORRAR), detrás de `BORRAR_CUENTA_HABILITADO`.
+- Borrado de cuenta en Ajustes › Mi cuenta y privacidad (contraseña + escribir BORRAR), detrás de `BORRAR_CUENTA_HABILITADO`.
 - Recuperación de contraseña y verificación de correo por SMTP configurable (apagadas si no hay SMTP).
 - Invitación al hogar con código o por correo, siempre con aceptación explícita.
 - Consentimiento al registrarse (casilla obligatoria; guarda fecha y versión).

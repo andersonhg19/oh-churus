@@ -77,7 +77,7 @@ El uso de Oh Churus es gratuito. Si en el futuro se cobra por alguna función, s
 
 ## 12. Terminación y borrado de la cuenta
 
-- Puedes dejar de usar la aplicación y borrar tu cuenta cuando quieras, en Ajustes › Privacidad y datos › Borrar mi cuenta, o escribiendo a [CORREO DE CONTACTO].
+- Puedes dejar de usar la aplicación y borrar tu cuenta cuando quieras, en Ajustes › Mi cuenta y privacidad › Borrar mi cuenta, o escribiendo a [CORREO DE CONTACTO].
 - Al borrar tu cuenta, tus datos se eliminan como se explica en la política de tratamiento de datos personales. El borrado no se puede deshacer.
 - Podemos suspender o cerrar una cuenta que incumpla gravemente estos términos o que se use para actividades ilícitas o para atacar la aplicación. Salvo que la ley o la seguridad lo impidan, te avisaremos antes y te daremos la oportunidad de descargar tu información.
 

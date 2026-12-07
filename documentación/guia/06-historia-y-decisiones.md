@@ -312,6 +312,25 @@ falta. No las borres ni las reutilices sin preguntar.
       nada de lo que hacía el clásico. No vuelvas a crear un formulario aparte.
     - *Dónde:* `frontend/src/screens/anotar/AnotarScreen.tsx` (parámetros
       `movement` y `parentMovement`).
+22. **Nadie entra a un hogar sin aceptar** (dic. 2026, preparación para tiendas).
+    - *Por qué:* invitar metía directamente a la persona en el hogar; en una
+      app pública eso deja a un desconocido ver tus finanzas. Ahora la
+      invitación (por correo o código) queda pendiente hasta que la persona
+      acepta. Sigue valiendo "una persona = un hogar".
+    - *Dónde:* `InvitacionesAlHogarService`, `HouseholdScreen`.
+23. **El registro abierto, el correo y borrar la cuenta se encienden por
+    instalación, y por defecto están apagados** (dic. 2026).
+    - *Por qué:* la instalación de la familia no debe aceptar desconocidos ni
+      depender de un SMTP; la instancia pública de las tiendas sí los necesita.
+      La app pregunta `/v1/auth/capacidades` y solo muestra lo que funciona.
+      Ojo: antes el registro estaba abierto siempre; tras desplegar queda
+      cerrado salvo `REGISTRO_ABIERTO=true`.
+24. **Borrar la cuenta no le quita nada a la otra persona del hogar** (dic. 2026).
+    - *Por qué:* Google Play y App Store exigen borrar la cuenta desde la app,
+      pero en un hogar compartido lo común es de los dos. Lo propio se borra,
+      lo común pasa a quien se queda, y la cuenta se anonimiza (no se borra la
+      fila) para no romper referencias. Doble confirmación: contraseña y
+      `BORRAR`. Reglas en la guía 02 (§9.3).
 
 Además siguen vigentes las invariantes técnicas de las olas 1–4 (identidad del
 token, "no existe" en vez de "no puedes", Flyway con `validate`, guardarraíles de

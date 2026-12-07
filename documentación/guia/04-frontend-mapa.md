@@ -47,6 +47,14 @@ npm run web            # expo start --web   (también: npm start, npm run androi
 - Expo **incrusta** las variables `EXPO_PUBLIC_*` al construir: cambiarla exige reconstruir el bundle/imagen.
 - En local puede ir en `frontend/.env` (está ignorado por git; no lo subas).
 
+### Compilación móvil (tiendas)
+
+- `frontend/app.config.js` parte de `app.json` y añade lo de las tiendas: identificador `OC_APP_ID` (por defecto
+  `com.ohchurus.app`), sin iPad, `ITSAppUsesNonExemptEncryption: false`, permisos Android bloqueados.
+- `frontend/eas.json`: perfiles `development`, `preview` (APK) y `production`; `EXPO_PUBLIC_API_URL` es un
+  marcador (`https://api.example.com`) que debe apuntar a la **instancia pública**, nunca a la de la familia.
+- Checklist completo: `documentación/publicacion/README.md`.
+
 ### Imagen web (`frontend/Dockerfile`)
 
 Dos etapas:
@@ -73,7 +81,9 @@ Archivos: `src/navigation/AppNavigator.tsx` y `src/navigation/linking.ts`.
 NavigationContainer (linking solo en web, documentTitle "<título> · Oh Churus", tema fijo dark:true)
 ├── (sin sesión) AuthStack  [native-stack, sin cabecera]
 │     ├── Login      → screens/auth/LoginScreen.tsx
-│     └── Register   → screens/auth/RegisterScreen.tsx
+│     ├── Register   → screens/auth/RegisterScreen.tsx
+│     ├── OlvideClave, Restablecer → screens/cuenta/
+│     └── VerificarCorreo, Legal  → screens/cuenta/ (también en RootStack, mismo nombre y ruta)
 └── (con sesión) AlcanceProvider > RootStack [native-stack, sin cabecera]
       ├── MainTabs (nombre histórico; ya NO hay tabs) → ModuleDrawer [drawer, menú lateral "MenuFinanzas"]
       │     └── FinanceModule → FinanzasNavigator [UNA sola native-stack]
@@ -81,7 +91,7 @@ NavigationContainer (linking solo en web, documentTitle "<título> · Oh Churus"
       │           │   Inicio, Presupuesto, Categoria, Cierre, PorConfirmar, Ingresos, Movimientos, Ahorros, Deudas
       │           └── Group con cabecera nativa (flecha atrás + título)
       │               Plan, ScheduledList, ScheduledForm, CategoryDrillDown, SettingsMain, ExportImport,
-      │               PeriodConfig, CurrencyConfig, Household, CategoriesList, CategoryForm,
+      │               PeriodConfig, CurrencyConfig, Household, MiCuenta, CategoriesList, CategoryForm,
       │               AdminUsers, AdminRoles, AdminModules, AdminAudit
       └── Anotar             (presentation: 'fullScreenModal'; crear, EDITAR y sub-gasto)
 ```
@@ -98,7 +108,12 @@ pantalla en cada render (si no, se perdería lo escrito). Si registras una panta
 | Ruta (name) | URL web | Archivo | Cómo se llega |
 |---|---|---|---|
 | `Login` | `/entrar` | `screens/auth/LoginScreen.tsx` | Sin sesión (o al caducar el token) |
-| `Register` | `/registro` | `screens/auth/RegisterScreen.tsx` | Botón "¿No tienes cuenta? Regístrate" en Login |
+| `Register` | `/registro` | `screens/auth/RegisterScreen.tsx` | Botón "¿No tienes cuenta? Regístrate" en Login (solo si `registroAbierto`) |
+| `OlvideClave` | `/olvide-mi-clave` | `screens/cuenta/OlvideClaveScreen.tsx` | Login: "¿Olvidaste tu contraseña?" (solo si `correoDisponible`) |
+| `Restablecer` | `/restablecer?token=` | `screens/cuenta/RestablecerScreen.tsx` | Enlace del correo, o "Ya tengo el código" |
+| `VerificarCorreo` | `/verificar-correo?token=` | `screens/cuenta/VerificarCorreoScreen.tsx` | Enlace del correo, o Mi cuenta → "Tengo un código" |
+| `Legal` | `/legal/:doc` (`privacidad`/`terminos`) | `screens/cuenta/LegalScreen.tsx` | Login, Registro, Mi cuenta |
+| `MiCuenta` | `/ajustes/mi-cuenta` | `screens/cuenta/MiCuentaScreen.tsx` | Ajustes → "Mi cuenta y privacidad" |
 | `Inicio` | `/` | `screens/inicio/InicioScreen.tsx` | Pantalla inicial; menú → Inicio; `irAlInicio()` |
 | `Movimientos` | `/movimientos?categoriaId=` | `screens/movimientos/MovimientosScreen.tsx` | Inicio: tocar "Libre para gastar", **deslizar hacia arriba**, o en la hoja de una categoría "Ver sus movimientos" (con `categoriaId`); menú → Movimientos |
 | `Presupuesto` | `/presupuesto` | `screens/presupuesto/PresupuestoScreen.tsx` | Inicio: tocar el **centro de la dona**; menú |
@@ -395,8 +410,12 @@ baja lo libre del mes). Verde de ahorro distinto del verde de ingresos.
 - `CurrencyConfigScreen`: moneda/decimales con vista previa; lee `preferenciasService.mias()`
   (`/AUTH-SERVICE/oh-churus/v1/preferences/mine`) y guarda con `authService.updateUser`; aplica al momento con
   `configurarFormatoDeMoneda`.
-- `HouseholdScreen`: crear hogar, invitar por correo, sacar a un miembro, salir del hogar (confirmación dentro de
-  la app) → `/household/{by-user,create,invite,remove-member}` + `authService.getUser` para nombres.
+- `HouseholdScreen`: crear hogar, invitar por correo o con código (queda pendiente), sacar a un miembro, salir del
+  hogar (confirmación dentro de la app); sin hogar: invitaciones recibidas (aceptar/rechazar) y "Unirme con un
+  código" → `/household/{by-user,create,invite,remove-member,invitations/*}` + `authService.getUser` para nombres.
+- `MiCuentaScreen` (`screens/cuenta/`): rectificar nombre y correo, estado del correo (reenviar enlace si hay SMTP),
+  descargar datos (→ ExportImport), política y términos, y **borrar la cuenta** (solo si `borrarCuentaHabilitado`;
+  contraseña + `BORRAR`; al terminar cierra sesión).
 - `CategoriesScreen` (árbol, `/categories/tree`) y `CategoryFormScreen` (nombre, tipo, ícono `IconPicker`, color
   `ColorPicker`, padre `ParentCategoryPicker`, personal/compartida; evita duplicados por mayúsculas/tildes;
   borrar con confirmación; `/categories/{all,save,delete}`).
@@ -415,8 +434,13 @@ y `AppNavigator` deja de mostrarlo. Exporta `isOnboardingDone()`. Sus textos son
 - `LoginScreen`: correo + contraseña → `useAuth().login` (`/AUTH-SERVICE/oh-churus/v1/auth/login` y luego
   `/users/get/{id}` para `budgetStartDay`). Muestra el aviso "Tu sesión expiró…" (`AVISO_SESION_EXPIRADA`) si se
   cerró por 401, y el mensaje del servidor en un 429 (demasiados intentos).
-- `RegisterScreen`: nombre, correo, contraseña (`validatePasswordSegura`: 8+ caracteres, una letra y un número) →
-  `/auth/register`.
+- `RegisterScreen`: nombre, correo, contraseña (`validatePasswordSegura`: 8+ caracteres, una letra y un número) y
+  la **casilla de autorización** (Ley 1581, sin marcar por defecto) → `/auth/register` con `aceptaPrivacidad`.
+- `LoginScreen` y la app en general preguntan `hooks/useCapacidades` (`/auth/capacidades`); si no contesta, se
+  asume todo cerrado.
+- **Textos legales**: una sola fuente, `documentación/legal/*.md`. `node scripts/generar-legales.js` genera
+  `src/legal/textos.ts` (pantalla Legal) y `public/privacidad.html` / `public/terminos.html` (web).
+  `src/legal/__tests__/LosLegalesEstanAlDia.test.ts` falla si no se regeneró.
 
 ---
 
@@ -429,14 +453,14 @@ Todos usan la instancia `api` (axios) y **todas las llamadas son `POST`**. Devue
 | Archivo | Funciones → endpoint |
 |---|---|
 | `api.ts` | Instancia axios (`timeout 15000`). Interceptor de request: `Authorization: Bearer <token>` de AsyncStorage `@oh_churus_token`. Interceptor de response: traduce al español los `message` de `correct:false` (`utils/mensajes.ts::enEspanol`); en error, **401 → cerrar sesión ('EXPIRADA')**, **403 sin token → cerrar ('SIN_SESION')**, 403 con token (admin) no cierra; login/register exentos. `registrarCierreDeSesion(fn)` lo registra AuthContext. |
-| `authService.ts` | `login` → `AUTH/auth/login`; `register` → `AUTH/auth/register`; `getUser(id)` → `AUTH/users/get/{id}`; `updateUser` → `AUTH/users/save` |
+| `authService.ts` | `login` → `AUTH/auth/login`; `register` → `AUTH/auth/register`; `getUser(id)` → `AUTH/users/get/{id}`; `updateUser` → `AUTH/users/save`; `capacidades`, `olvideMiClave`, `restablecerClave`, `verificarCorreo` → `AUTH/auth/...`; `enviarVerificacion`, `borrarMiCuenta` → `AUTH/users/...` |
 | `adminService.ts` | `adminService`: `usuarios` → `admin/users/all`; `usuario(id)` → `admin/users/get/{id}`; `crearUsuario` → `admin/users/save`; `fijarRoles` → `admin/users/{id}/roles`; `cambiarActivacion` → `admin/users/{id}/{activate|deactivate}`; `roles` → `admin/roles/all`; `guardarRol` → `admin/roles/save`; `desactivarRol` → `admin/roles/delete/{id}`; `modulos` → `admin/modules/all`; `permisosDeRol` → `admin/permissions/{role}`; `guardarPermiso` → `admin/permissions/save`; `auditoria` → `admin/audit/all`. `menuService.mio` → `AUTH/menu/mine`. `preferenciasService`: `mias` → `AUTH/preferences/mine`; `configuracion` → `AUTH/admin/config/all`; `guardarAjuste` → `AUTH/admin/config/save` |
 | `budgetAllocationService.ts` | `save`, `list`, `copyPrevious` (`copy-previous`), `delete/{id}` → `BUDGET/budget-allocation/...` |
 | `categoryService.ts` | `save`, `getAll` (`all`), `getTree` (`tree`), `delete/{id}` → `BUDGET/categories/...` |
 | `dashboardService.ts` | `getPending` → `BUDGET/dashboard/pending` |
 | `deudaService.ts` | `todas` → `BUDGET/debts/all`; `adelantarCuota` → `debts/advance/{scheduledMovementId}`; `misTarjetas` → `BUDGET/cards/mine`; `guardarTarjeta` → `cards/save`; `pagarTarjeta(id, {amount, upTo})` → `cards/pay/{id}`; `borrarTarjeta` → `cards/delete/{id}`. Tipos `Deudas`, `Tarjeta`, `DeudaEnCuotas`. |
 | `estadoService.ts` | `periodo` → `BUDGET/estado/periodo`; `historial` → `estado/historial`. Cuerpo: `{ budgetStartDay, referenceDate, scope: 'HOGAR'|'PERSONA', personUserId }`. Tipos `Alcance`, `EstadoDelPeriodo`, `ElementoDelPlan`, `EstadoCategoria`. **Es la fuente única de Inicio, Presupuesto, Categoría, Ingresos, Ahorros.** |
-| `householdService.ts` | `create`, `addMember` (`add-member`), `inviteByEmail` (`invite`), `removeMember` (`remove-member`), `setDisplayName` (`display-name`), `getByUser` (`by-user`) → `BUDGET/household/...` |
+| `householdService.ts` | `create`, `inviteByEmail` (`invite`), `crearCodigo`, `misInvitaciones`, `aceptarInvitacion`, `rechazarInvitacion` (`invitations/*`), `removeMember` (`remove-member`), `setDisplayName` (`display-name`), `getByUser` (`by-user`) → `BUDGET/household/...` |
 | `movementService.ts` | `save`, `getAll` (`all`), `delete/{id}`, `reassign/{id}`, `release/{id}`, `unrelease/{id}`, `confirm-batch`, `confirm/{id}` → `BUDGET/movements/...` |
 | `planService.ts` | `quincena`, `calendar`, `responsibilities`, `projection` → `BUDGET/plan/...` |
 | `scheduledService.ts` | `save`, `getAll` (`all`), `delete/{id}`, `generatePending` (`generate-pending`), `materialize` → `BUDGET/scheduled/...` |

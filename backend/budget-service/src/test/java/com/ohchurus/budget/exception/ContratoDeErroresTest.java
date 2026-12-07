@@ -62,6 +62,7 @@ class ContratoDeErroresTest {
     @MockBean private ExcelExportService excelExportService;
     @MockBean private JWTAuthorizationFilter jwtAuthorizationFilter;
     @MockBean private SecParams secParams;
+    @MockBean private com.ohchurus.budget.service.impl.InvitacionesAlHogarService invitaciones;
 
     /** Ataca una ruta con un cuerpo roto y exige que la respuesta siga el contrato. */
     private void exigeContrato(String ruta, String cuerpo, String pistaEsperada) throws Exception {

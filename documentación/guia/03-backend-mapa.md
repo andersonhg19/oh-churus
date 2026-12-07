@@ -130,10 +130,11 @@ Ambos: CSRF desactivado, sesión `STATELESS`.
 - Entidades `Household` y `HouseholdMember` (`role` = `OWNER` | `MEMBER`, `displayName` = apodo).
 - `HouseholdServiceImpl` (`BUDGET/service/impl/`):
   - `create`: crea el hogar y mete a quien llama como `OWNER`.
-  - `invitarPorCorreo`: solo el OWNER; resuelve el correo contra auth-service (`DirectorioDeUsuariosHttp`) y llama a `addMember`.
-  - `addMember`: solo el OWNER, y solo si el invitado **no pertenece ya a un hogar activo** (una persona = un hogar activo). Mismo mensaje exista o no el usuario (no se revela quién tiene cuenta).
   - `removeMember`, `ponerApodo` (OWNER o el propio miembro), `getByUser`, `getHouseholdIds`, `apodoDe`.
-- **No hay invitaciones pendientes/aceptación**: invitar agrega directamente.
+- **Invitaciones con aceptación** (`InvitacionesAlHogarService`, tabla `oc_budget_household_invitation`, V25/V26). Nadie entra a un hogar sin aceptar:
+  - `invitarPorCorreo` (solo OWNER): resuelve el correo contra auth-service (`DirectorioDeUsuariosHttp`) y deja una invitación `PENDING` de 7 días. Responde lo mismo exista o no el correo.
+  - `crearCodigo` (solo OWNER): código de 8 caracteres `XXXX-XXXX` (sin 0/O/1/I/L), de un solo uso, 7 días; se guarda **solo su SHA-256**; uno vivo por hogar (generar otro cancela el anterior).
+  - `aceptar` (por `invitationId` o `code`, normalizado) exige **no tener hogar activo**; `rechazar` solo la invitada. Adivinar códigos: 5 fallos en 15 min → 429.
 - Qué se comparte: una `Category` con `householdId != null` es compartida; los movimientos, programados y asignaciones **en esa categoría** los ven todos los miembros. Lo decide `BUDGET/util/ControlAcceso` (`esMio`, `esDeMiHogar`, `puedeVerCategoria`, `puedeVer`) y, en Postgres, las políticas RLS (§6).
 
 ---
@@ -147,7 +148,13 @@ Todos son **POST** y devuelven `ResponseEntity<ResultDTO>` con HTTP 200 (salvo e
 | Ruta | Controller | Service → método | Para qué |
 |---|---|---|---|
 | `/v1/auth/login` | `AuthenticationController` | `AuthenticationService.authenticate` | Login; devuelve el JWT. Público. |
-| `/v1/auth/register` | `AuthenticationController` | `UserService.register` + `authenticate` | Alta pública; devuelve sesión como /login. |
+| `/v1/auth/register` | `AuthenticationController` | `UserService.register` + `authenticate` | Alta; **solo si `REGISTRO_ABIERTO=true`** (si no, 403). Exige `aceptaPrivacidad: true` (Ley 1581) y guarda fecha y versión de la política. |
+| `/v1/auth/capacidades` | `AuthenticationController` | `CapacidadesDeLaInstalacion.resumen` | Público: `registroAbierto`, `correoDisponible`, `borrarCuentaHabilitado`, `versionPrivacidad`. La app solo ofrece lo encendido. |
+| `/v1/auth/password/forgot` | `AuthenticationController` | `RecuperacionDeCuentaService.olvideMiClave` | Público. Manda enlace de un solo uso (30 min). Misma respuesta exista o no el correo; sin SMTP → 503. |
+| `/v1/auth/password/reset` | `AuthenticationController` | `RecuperacionDeCuentaService.restablecerClave` | Público. Canjea el token y pone la clave nueva (marca el correo como verificado). |
+| `/v1/auth/email/verify` | `AuthenticationController` | `RecuperacionDeCuentaService.verificarCorreo` | Público. Canjea el token de verificación (48 h). |
+| `/v1/users/email/send-verification` | `UserController` | `RecuperacionDeCuentaService.enviarVerificacion` | Manda (otra vez) el enlace para verificar **mi** correo. |
+| `/v1/users/delete-account` | `UserController` | `BorradoDeCuentaService.borrar` | Borrar **mi** cuenta: contraseña + `BORRAR`. Solo si `BORRAR_CUENTA_HABILITADO=true`. Primero budget borra los datos; si falla, nada cambia (502). Luego la cuenta se **anonimiza**. |
 | `/v1/users/save` | `UserController` | `UserService.saveAndUpdate` | Editar **la propia** cuenta (sin `id` → 403; las altas van por register o admin). |
 | `/v1/users/get/{id}` | `UserController` | `UserService.getById` | Ficha propia (otro id → "Usuario no encontrado", 103). |
 | `/v1/users/all` | `UserController` | `UserService.getAll` | Sin email: devuelve solo a uno mismo. Con email: coincidencia exacta (lo usa budget para invitar). |
@@ -205,7 +212,12 @@ Implementaciones en `AUTH/service/impl/*ServiceImpl.java`. Auditoría: los servi
 | `/v1/budget-allocation/copy-previous` | `BudgetAllocationController` | `BudgetAllocationServiceImpl.copiarDelAnterior` | Copiar el presupuesto del periodo anterior a las categorías sin asignación. |
 | `/v1/budget-allocation/delete/{id}` | `BudgetAllocationController` | `BudgetAllocationServiceImpl.delete` | Borrar una asignación. |
 | `/v1/household/create` | `HouseholdController` | `HouseholdServiceImpl.create` | Crear hogar (quien llama queda OWNER). |
-| `/v1/household/invite` | `HouseholdController` | `HouseholdServiceImpl.invitarPorCorreo` | Agregar miembro por correo (solo OWNER). |
+| `/v1/household/invite` | `HouseholdController` | `InvitacionesAlHogarService.invitarPorCorreo` | Invitar por correo (solo OWNER); queda pendiente hasta que la persona acepte. |
+| `/v1/household/invitations/code` | `HouseholdController` | `InvitacionesAlHogarService.crearCodigo` | Código para compartir (solo OWNER). |
+| `/v1/household/invitations/mine` | `HouseholdController` | `InvitacionesAlHogarService.misInvitaciones` | Invitaciones pendientes que me llegaron. |
+| `/v1/household/invitations/accept` | `HouseholdController` | `InvitacionesAlHogarService.aceptar` | Aceptar (por id o por código). |
+| `/v1/household/invitations/decline` | `HouseholdController` | `InvitacionesAlHogarService.rechazar` | Rechazar. |
+| `/v1/account/erase` | `AccountController` | `BorradoDeDatosService` | Lo llama auth-service al borrar una cuenta, con el comprobante firmado (`ConfirmacionDeBorrado`, 120 s). Borra lo propio; lo del hogar pasa al heredero (ver guía 02, borrar la cuenta). |
 | `/v1/household/remove-member` | `HouseholdController` | `HouseholdServiceImpl.removeMember` | Sacar a un miembro. |
 | `/v1/household/display-name` | `HouseholdController` | `HouseholdServiceImpl.ponerApodo` | Apodo de un miembro. |
 | `/v1/household/by-user` | `HouseholdController` | `HouseholdServiceImpl.getByUser` | Mi hogar y sus miembros. |
@@ -244,7 +256,8 @@ Todas las PK son `Long` con `GenerationType.IDENTITY`. **No hay relaciones JPA e
 | `Page` | `oc_auth_page` | `code`, `name`, `route` (nombre de pantalla del frontend), `in_menu`, `sort_order`; único `(module_id, code)` | `@ManyToOne` → `Module` |
 | `RolePermission` | `oc_auth_role_permission` | `can_read/can_create/can_update/can_delete`; único `(role_id, page_id)` | `@ManyToOne` → `Role`, `@ManyToOne` → `Page` |
 | `AppConfiguration` | `oc_auth_app_config` | `config_key` (único), `config_value`, `description` | — |
-| `AuditLog` | `oc_auth_audit_log` | `actor_user_id`, `actor_email`, `entity_type`, `entity_id`, `action` (enum `Accion`: LOGIN, USER_CREATE, USER_ACTIVATE, USER_DEACTIVATE, ROLE_CREATE, ROLE_UPDATE, ROLE_DEACTIVATE, ROLES_ASSIGNED, PERMISSION_CHANGE), `details`, `occurred_at` | — |
+| `TokenDeUnSoloUso` | `oc_auth_one_time_token` | `user_id`, `purpose` (`RESET_PASSWORD`/`VERIFY_EMAIL`), `token_hash` (SHA-256, único), `expires_at`, `used_at` | FK a user con `ON DELETE CASCADE` |
+| `AuditLog` | `oc_auth_audit_log` | `actor_user_id`, `actor_email`, `entity_type`, `entity_id`, `action` (enum `Accion`: LOGIN, USER_CREATE, USER_ACTIVATE, USER_DEACTIVATE, ROLE_CREATE, ROLE_UPDATE, ROLE_DEACTIVATE, ROLES_ASSIGNED, PERMISSION_CHANGE, PASSWORD_RESET, EMAIL_VERIFIED, ACCOUNT_ERASED), `details`, `occurred_at` | — |
 
 ### 4.2 budget_db (`BUDGET/entity/`)
 
@@ -258,6 +271,7 @@ Todas las PK son `Long` con `GenerationType.IDENTITY`. **No hay relaciones JPA e
 | `HouseholdMember` | `oc_budget_household_member` | `household_id`, `user_id`, `role` (`OWNER`/`MEMBER`), `display_name`; único vivo (hogar, usuario) | → `Household` |
 | `Card` | `oc_budget_card` | `user_id`, `household_id`, `name`, `color`, `payment_day`, `cutoff_day`, `credit` (abono a favor) | → `Household` |
 | `CardPayment` | `oc_budget_card_payment` | `card_id`, `user_id`, `amount`, `payment_date` | → `Card` |
+| `HouseholdInvitation` | `oc_budget_household_invitation` | `household_id`, `invited_by`, `invited_user_id` (por correo) o `code_hash` (por código), `status` (`PENDING`/`ACCEPTED`/`DECLINED`/`CANCELLED`), `expires_at`, `responded_by/at` | → `Household` (sin FK a propósito) |
 
 Enums (`BUDGET/enums/`):
 - `CategoryType`: INCOME, EXPENSE.
@@ -275,7 +289,7 @@ Tablas que **siguen existiendo en budget_db sin entidad** (restos de funciones r
 
 ### 5.1 Reglas
 
-- **NUNCA editar una migración ya aplicada.** Flyway guarda su checksum; tocarla rompe el arranque en producción. Todo cambio va en la **siguiente versión** (`V25__...` en budget, `V9__...` en auth).
+- **NUNCA editar una migración ya aplicada.** Flyway guarda su checksum; tocarla rompe el arranque en producción. Todo cambio va en la **siguiente versión** (`V27__...` en budget, `V11__...` en auth).
 - El número de versión es **único por servicio**, aunque la migración esté en `postgresql/` o `h2/`. Si un cambio necesita sintaxis distinta por motor, se crea la misma versión en `postgresql/` y en `h2/` (como `V2`). Si solo aplica a Postgres (RLS, índices parciales), va solo en `postgresql/`.
 - `ddl-auto=validate`: si añades un campo a una entidad sin migración, el servicio **no arranca** (y las pruebas fallan).
 - `baseline-on-migrate=true`: sobre la base de producción, V1 se dio por aplicada (la línea base es el DDL que antes generaba Hibernate).
@@ -312,7 +326,10 @@ Tablas que **siguen existiendo en budget_db sin entidad** (restos de funciones r
 | V23 `bolsa_del_mes_con_rls` | postgresql | Política RLS de `oc_budget_provision_month`. |
 | V24 `indices_de_las_consultas_reales` | comun | Solo índices (auditoría 2026-12-05): movimientos por programado, por categoría y fecha, por fondo y por padre; pagos de tarjeta por persona y fecha. |
 
-Siguiente versión libre: **V25**.
+| V25 `invitaciones_al_hogar` | comun | Tabla `oc_budget_household_invitation` (invitar con aceptación). |
+| V26 `invitaciones_al_hogar_con_rls` | postgresql | Política RLS `p_household_invitation`. |
+
+Siguiente versión libre: **V27**.
 
 ### 5.3 auth-service — `MIG-AUTH`
 
@@ -328,8 +345,12 @@ Una sola carpeta (`db/migration/`, sin vendor).
 | V6 `pagina_de_auditoria` | Página de auditoría en el menú de administración (solo lectura para ADMIN). |
 | V7 `preferencias_y_configuracion` | `currency` y `decimal_places` en user; tabla `oc_auth_app_config` con valores globales. |
 | V8 `retirar_paginas_que_ya_no_existen` | Renombra rutas al frontend nuevo y borra páginas de funciones retiradas (cuentas, conciliación, importar, ayuno, consolidado, sobres...). |
+| V9 `la_pagina_movimiento_es_anotar` | La página Movimiento del menú apunta a Anotar (el formulario clásico ya no existe). |
+| V10 `cuentas_listas_para_las_tiendas` | En user: `email_verified_at`, `privacy_accepted_at`, `privacy_version`, `erased_at`. Tabla `oc_auth_one_time_token` (recuperar la clave y verificar el correo, solo hash). auth_db no tiene RLS. |
 
-Siguiente versión libre: **V9**.
+Siguiente versión libre: **V11**.
+
+**Variables de entorno de las tiendas** (auth-service, en `docker-compose.yml`; todas apagadas por defecto, que es lo que usa la instalación de la familia): `REGISTRO_ABIERTO` (alta pública), `BORRAR_CUENTA_HABILITADO` (borrar la cuenta desde la app), `SMTP_HOST/PORT/USERNAME/PASSWORD/FROM/STARTTLS` (sin host y remitente no se manda correo y recuperar la clave responde 503), `APP_PUBLIC_URL` (base de los enlaces de los correos), `PRIVACIDAD_VERSION`, `BUDGET_SERVICE_URL`. Ver `documentación/publicacion/README.md`.
 
 ---
 
@@ -366,6 +387,7 @@ Siguiente versión libre: **V9**.
 | `oc_budget_household` | `p_household` | hogares de los que soy miembro | abierto (para poder crear el hogar antes del miembro) |
 | `oc_budget_card` (V16) | `p_card` | lo suyo o de mis hogares | solo lo suyo |
 | `oc_budget_card_payment` (V19) | `p_card_payment` | solo lo suyo | solo lo suyo |
+| `oc_budget_household_invitation` (V26) | `p_household_invitation` | la mandé, me la mandaron, es de mis hogares, o es un código pendiente (para poder aceptarlo) | `invited_by`, `invited_user_id` o `responded_by` = yo |
 | `oc_budget_account`, `oc_budget_movement_split`, `oc_budget_import_profile`, `oc_budget_import_rule` | `p_account`, `p_movement_split`, `p_import_*` | (tablas retiradas, las políticas siguen) | |
 
 Si añades una tabla nueva con datos de usuario: crea su política en una migración `postgresql/V21+__..._con_rls.sql`, como V16/V19.

@@ -894,7 +894,7 @@ export const LEGALES: Record<'privacidad' | 'terminos', Bloque[]> = {
           "b": true
         },
         {
-          "t": " puedes borrar tu cuenta en Ajustes › Privacidad y datos › Borrar mi cuenta. Para confirmar, se te pedirá tu contraseña y que escribas la palabra BORRAR."
+          "t": " puedes borrar tu cuenta en Ajustes › Mi cuenta y privacidad › Borrar mi cuenta. Para confirmar, se te pedirá tu contraseña y que escribas la palabra BORRAR."
         }
       ]
     },
@@ -1511,7 +1511,7 @@ export const LEGALES: Record<'privacidad' | 'terminos', Bloque[]> = {
       "tipo": "li",
       "trozos": [
         {
-          "t": "Puedes dejar de usar la aplicación y borrar tu cuenta cuando quieras, en Ajustes › Privacidad y datos › Borrar mi cuenta, o escribiendo a [CORREO DE CONTACTO]."
+          "t": "Puedes dejar de usar la aplicación y borrar tu cuenta cuando quieras, en Ajustes › Mi cuenta y privacidad › Borrar mi cuenta, o escribiendo a [CORREO DE CONTACTO]."
         }
       ]
     },

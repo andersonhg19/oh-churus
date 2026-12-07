@@ -144,7 +144,7 @@ Como titular de los datos tienes derecho a:
 
 - **Consultar:** puedes ver toda tu información en la aplicación y descargarla en Ajustes › Exportar a Excel.
 - **Actualizar y rectificar:** puedes editar tu nombre, tu correo, tu día de corte y cualquier movimiento en cualquier momento.
-- **Suprimir y revocar:** puedes borrar tu cuenta en Ajustes › Privacidad y datos › Borrar mi cuenta. Para confirmar, se te pedirá tu contraseña y que escribas la palabra BORRAR.
+- **Suprimir y revocar:** puedes borrar tu cuenta en Ajustes › Mi cuenta y privacidad › Borrar mi cuenta. Para confirmar, se te pedirá tu contraseña y que escribas la palabra BORRAR.
 
 Si la opción de borrar la cuenta no está disponible en la aplicación, o si prefieres hacerlo por otro medio, puedes escribir a [CORREO DE CONTACTO].
 

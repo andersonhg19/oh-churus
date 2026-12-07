@@ -36,4 +36,12 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     @Modifying
     @Query("DELETE FROM AuditLog a WHERE a.occurredAt < :limite")
     int borrarAnterioresA(@Param("limite") LocalDateTime limite);
+
+    /**
+     * Borrar la cuenta (Ley 1581, supresion): el rastro de lo que hizo se
+     * queda, pero sin su correo. Se reemplaza por el correo anonimizado.
+     */
+    @Modifying
+    @Query("UPDATE AuditLog a SET a.actorEmail = :anonimo WHERE a.actorUserId = :userId")
+    int anonimizarActor(@Param("userId") Long userId, @Param("anonimo") String anonimo);
 }

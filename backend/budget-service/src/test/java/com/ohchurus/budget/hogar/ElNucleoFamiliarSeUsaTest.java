@@ -10,6 +10,7 @@ import com.ohchurus.budget.entity.HouseholdMember;
 import com.ohchurus.budget.enums.CategoryType;
 import com.ohchurus.budget.repository.BudgetAllocationRepository;
 import com.ohchurus.budget.repository.CategoryRepository;
+import com.ohchurus.budget.repository.HouseholdInvitationRepository;
 import com.ohchurus.budget.repository.HouseholdMemberRepository;
 import com.ohchurus.budget.repository.HouseholdRepository;
 import com.ohchurus.budget.repository.MovementRepository;
@@ -58,7 +59,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * en auth_db, en otro servicio.
  */
 @SpringBootTest
-@DisplayName("El nucleo familiar se puede usar: invitar por correo y expulsar sin dejar restos")
+@DisplayName("El nucleo familiar se puede usar: invitar (con aceptacion) y expulsar sin dejar restos")
 class ElNucleoFamiliarSeUsaTest {
 
     private static final Long ANA = 1L;
@@ -72,6 +73,7 @@ class ElNucleoFamiliarSeUsaTest {
     @Autowired private BudgetAllocationRepository asignaciones;
     @Autowired private MovementRepository movimientos;
     @Autowired private ScheduledMovementRepository programados;
+    @Autowired private HouseholdInvitationRepository invitaciones;
 
     /* auth-service no se levanta en las pruebas: los usuarios estan en otra
        base de datos y en otro servicio. Se simula solo la traduccion
@@ -88,6 +90,7 @@ class ElNucleoFamiliarSeUsaTest {
     void prepararEscenario() {
         mvc = MockMvcBuilders.webAppContextSetup(contexto).apply(springSecurity()).build();
 
+        invitaciones.deleteAll();
         movimientos.deleteAll();
         asignaciones.deleteAll();
         programados.deleteAll();
@@ -131,12 +134,20 @@ class ElNucleoFamiliarSeUsaTest {
 
     // ========================================================================
     @Nested
-    @DisplayName("Invitar por correo")
-    class InvitarPorCorreo {
+    @DisplayName("Invitar: la persona invitada tiene que aceptar")
+    class Invitar {
+
+        private String misInvitacionesDeBruno() throws Exception {
+            return comoBruno("/v1/household/invitations/mine", "{}");
+        }
+
+        private Long idDeLaInvitacionDeBruno() {
+            return invitaciones.findByInvitedUserIdAndStatus(BRUNO, "PENDING").get(0).getId();
+        }
 
         @Test
-        @DisplayName("la duena invita escribiendo un correo, no un id de base de datos")
-        void invitaPorCorreo() throws Exception {
+        @DisplayName("invitar por correo NO mete a Bruno: le deja una invitacion que el ve")
+        void invitarPorCorreoDejaPendiente() throws Exception {
             when(directorio.idPorCorreo(CORREO_DE_BRUNO)).thenReturn(BRUNO);
 
             String respuesta = comoAna("/v1/household/invite",
@@ -144,24 +155,87 @@ class ElNucleoFamiliarSeUsaTest {
 
             assertThat(respuesta).contains("\"correct\":true");
             assertThat(miembros.existsByHouseholdIdAndUserIdAndActiveTrue(hogarDeAna, BRUNO))
-                    .as("invitar por correo tenia que meter a Bruno en el hogar")
-                    .isTrue();
+                    .as("invitar ya no mete a nadie sin preguntarle").isFalse();
+            assertThat(misInvitacionesDeBruno()).contains("Casa de Ana");
         }
 
         @Test
-        @DisplayName("un correo que no existe no mete a nadie")
+        @DisplayName("Bruno acepta y entra; ya no le queda nada pendiente")
+        void aceptarPorCorreo() throws Exception {
+            when(directorio.idPorCorreo(CORREO_DE_BRUNO)).thenReturn(BRUNO);
+            comoAna("/v1/household/invite",
+                    "{\"householdId\":" + hogarDeAna + ",\"email\":\"" + CORREO_DE_BRUNO + "\"}");
+
+            assertThat(comoBruno("/v1/household/invitations/accept",
+                    "{\"invitationId\":" + idDeLaInvitacionDeBruno() + "}")).contains("\"correct\":true");
+
+            assertThat(miembros.existsByHouseholdIdAndUserIdAndActiveTrue(hogarDeAna, BRUNO)).isTrue();
+            assertThat(misInvitacionesDeBruno()).doesNotContain("Casa de Ana");
+        }
+
+        @Test
+        @DisplayName("Bruno rechaza y no entra")
+        void rechazar() throws Exception {
+            when(directorio.idPorCorreo(CORREO_DE_BRUNO)).thenReturn(BRUNO);
+            comoAna("/v1/household/invite",
+                    "{\"householdId\":" + hogarDeAna + ",\"email\":\"" + CORREO_DE_BRUNO + "\"}");
+            Long invitacion = idDeLaInvitacionDeBruno();
+
+            assertThat(comoBruno("/v1/household/invitations/decline",
+                    "{\"invitationId\":" + invitacion + "}")).contains("\"correct\":true");
+            assertThat(comoBruno("/v1/household/invitations/accept",
+                    "{\"invitationId\":" + invitacion + "}")).contains("\"correct\":false");
+            assertThat(miembros.existsByHouseholdIdAndUserIdAndActiveTrue(hogarDeAna, BRUNO)).isFalse();
+        }
+
+        @Test
+        @DisplayName("un correo que no existe responde igual que uno que si, y no deja nada")
         void correoDesconocido() throws Exception {
             when(directorio.idPorCorreo(anyString())).thenReturn(null);
+            when(directorio.idPorCorreo(CORREO_DE_BRUNO)).thenReturn(BRUNO);
 
-            String respuesta = comoAna("/v1/household/invite",
+            String fantasma = comoAna("/v1/household/invite",
                     "{\"householdId\":" + hogarDeAna + ",\"email\":\"fantasma@ohchurus.com\"}");
+            String bruno = comoAna("/v1/household/invite",
+                    "{\"householdId\":" + hogarDeAna + ",\"email\":\"" + CORREO_DE_BRUNO + "\"}");
 
-            assertThat(respuesta).contains("\"correct\":false");
+            assertThat(fantasma).isEqualTo(bruno);
+            assertThat(invitaciones.findAll()).hasSize(1);
             assertThat(miembros.findByHouseholdIdAndActiveTrue(hogarDeAna)).hasSize(1);
         }
 
         @Test
-        @DisplayName("quien no es dueno no puede invitar, aunque sea miembro")
+        @DisplayName("con un codigo: Ana lo comparte, Bruno lo escribe como sea y entra; el codigo no sirve dos veces")
+        void porCodigo() throws Exception {
+            String r = comoAna("/v1/household/invitations/code", "{\"householdId\":" + hogarDeAna + "}");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"code\":\"([A-Z0-9]{4}-[A-Z0-9]{4})\"").matcher(r);
+            assertThat(m.find()).as("Ana recibe un codigo XXXX-XXXX: " + r).isTrue();
+            String escritoAMano = " " + m.group(1).replace("-", "").toLowerCase() + " ";
+
+            assertThat(comoBruno("/v1/household/invitations/accept", "{\"code\":\"" + escritoAMano + "\"}"))
+                    .contains("\"correct\":true");
+            assertThat(miembros.existsByHouseholdIdAndUserIdAndActiveTrue(hogarDeAna, BRUNO)).isTrue();
+
+            String carla = llamar("/v1/household/invitations/accept", "{\"code\":\"" + m.group(1) + "\"}",
+                    tokenDe(3L, "carla@ohchurus.com"));
+            assertThat(carla).contains("\"correct\":false");
+            assertThat(miembros.existsByHouseholdIdAndUserIdAndActiveTrue(hogarDeAna, 3L)).isFalse();
+        }
+
+        @Test
+        @DisplayName("un codigo nuevo deja sin valor el anterior")
+        void unCodigoVivoPorHogar() throws Exception {
+            String primero = comoAna("/v1/household/invitations/code", "{\"householdId\":" + hogarDeAna + "}");
+            comoAna("/v1/household/invitations/code", "{\"householdId\":" + hogarDeAna + "}");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"code\":\"([^\"]+)\"").matcher(primero);
+            assertThat(m.find()).isTrue();
+
+            assertThat(comoBruno("/v1/household/invitations/accept", "{\"code\":\"" + m.group(1) + "\"}"))
+                    .contains("\"correct\":false");
+        }
+
+        @Test
+        @DisplayName("quien no es dueno no puede invitar ni sacar codigo, aunque sea miembro")
         void soloElDuenoInvita() throws Exception {
             miembros.save(HouseholdMember.builder()
                     .householdId(hogarDeAna).userId(BRUNO).role("MEMBER").active(true).build());
@@ -169,10 +243,25 @@ class ElNucleoFamiliarSeUsaTest {
 
             comoBruno("/v1/household/invite",
                     "{\"householdId\":" + hogarDeAna + ",\"email\":\"carla@ohchurus.com\"}");
+            assertThat(comoBruno("/v1/household/invitations/code", "{\"householdId\":" + hogarDeAna + "}"))
+                    .contains("\"correct\":false");
 
-            assertThat(miembros.existsByHouseholdIdAndUserIdAndActiveTrue(hogarDeAna, 3L))
-                    .as("un miembro cualquiera metio gente en la casa")
-                    .isFalse();
+            assertThat(invitaciones.findAll()).as("un miembro cualquiera invito gente a la casa").isEmpty();
+        }
+
+        @Test
+        @DisplayName("quien ya tiene hogar no puede aceptar otro: primero sale del suyo")
+        void unHogarPorPersona() throws Exception {
+            Household otro = hogares.save(Household.builder().name("Casa de Bruno").active(true).build());
+            miembros.save(HouseholdMember.builder()
+                    .householdId(otro.getId()).userId(BRUNO).role("OWNER").active(true).build());
+            String r = comoAna("/v1/household/invitations/code", "{\"householdId\":" + hogarDeAna + "}");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"code\":\"([^\"]+)\"").matcher(r);
+            assertThat(m.find()).isTrue();
+
+            assertThat(comoBruno("/v1/household/invitations/accept", "{\"code\":\"" + m.group(1) + "\"}"))
+                    .contains("\"correct\":false");
+            assertThat(miembros.existsByHouseholdIdAndUserIdAndActiveTrue(hogarDeAna, BRUNO)).isFalse();
         }
 
         @Test
@@ -184,7 +273,7 @@ class ElNucleoFamiliarSeUsaTest {
                     "{\"householdId\":999999,\"email\":\"" + CORREO_DE_BRUNO + "\"}");
 
             assertThat(respuesta).contains("\"correct\":false");
-            assertThat(miembros.existsByHouseholdIdAndUserIdAndActiveTrue(999999L, BRUNO)).isFalse();
+            assertThat(invitaciones.findAll()).isEmpty();
         }
     }
 

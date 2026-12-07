@@ -74,6 +74,24 @@ public class User {
     @Builder.Default
     private Set<Role> roles = new HashSet<>();
 
+    /** Cuando se verifico el correo. Nulo: sin verificar (entrar no lo exige). */
+    @Column(name = "email_verified_at")
+    private LocalDateTime emailVerifiedAt;
+
+    /**
+     * Autorizacion del tratamiento de datos (Ley 1581, art. 9): cuando y que
+     * version de la politica de privacidad acepto. Hay que poder probarla.
+     */
+    @Column(name = "privacy_accepted_at")
+    private LocalDateTime privacyAcceptedAt;
+
+    @Column(name = "privacy_version", length = 20)
+    private String privacyVersion;
+
+    /** Cuenta borrada por su duena: la fila queda anonimizada. */
+    @Column(name = "erased_at")
+    private LocalDateTime erasedAt;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

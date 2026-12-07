@@ -1,11 +1,14 @@
 package com.ohchurus.budget.controller;
 
 import com.ohchurus.budget.dto.input.CrearHogarDTO;
+import com.ohchurus.budget.dto.input.HogarDTO;
 import com.ohchurus.budget.dto.input.HogarPorUsuarioDTO;
+import com.ohchurus.budget.dto.input.InvitacionRespuestaDTO;
 import com.ohchurus.budget.dto.input.InvitacionPorCorreoDTO;
 import com.ohchurus.budget.dto.input.MiembroHogarDTO;
 import com.ohchurus.budget.dto.output.ResultDTO;
 import com.ohchurus.budget.service.impl.HouseholdServiceImpl;
+import com.ohchurus.budget.service.impl.InvitacionesAlHogarService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -24,9 +27,11 @@ public class HouseholdController {
      */
 
     private final HouseholdServiceImpl householdService;
+    private final InvitacionesAlHogarService invitaciones;
 
-    public HouseholdController(HouseholdServiceImpl householdService) {
+    public HouseholdController(HouseholdServiceImpl householdService, InvitacionesAlHogarService invitaciones) {
         this.householdService = householdService;
+        this.invitaciones = invitaciones;
     }
 
     @PostMapping(value = "/create", produces = "application/json")
@@ -41,7 +46,32 @@ public class HouseholdController {
        id de fila sin pasar por el correo; ninguna pantalla lo usaba.) */
     @PostMapping(value = "/invite", produces = "application/json")
     public ResponseEntity<ResultDTO> invite(@Valid @RequestBody InvitacionPorCorreoDTO body) {
-        return ResponseEntity.ok(householdService.invitarPorCorreo(body.getHouseholdId(), body.getEmail()));
+        /* Desde la ola de las tiendas, invitar deja una invitacion PENDIENTE
+           que la persona acepta o rechaza: ya no la mete directo. */
+        return ResponseEntity.ok(invitaciones.invitarPorCorreo(body.getHouseholdId(), body.getEmail()));
+    }
+
+    /* Un codigo para compartir por fuera (WhatsApp, en persona). Solo el OWNER. */
+    @PostMapping(value = "/invitations/code", produces = "application/json")
+    public ResponseEntity<ResultDTO> crearCodigo(@Valid @RequestBody HogarDTO body) {
+        return ResponseEntity.ok(invitaciones.crearCodigo(body.getHouseholdId()));
+    }
+
+    /* Las invitaciones por correo que me esperan. Sin cuerpo util: soy yo, por el token. */
+    @PostMapping(value = "/invitations/mine", produces = "application/json")
+    public ResponseEntity<ResultDTO> misInvitaciones() {
+        return ResponseEntity.ok(invitaciones.misInvitaciones());
+    }
+
+    /* Aceptar: la invitacion que me llego (invitationId) o un codigo (code). */
+    @PostMapping(value = "/invitations/accept", produces = "application/json")
+    public ResponseEntity<ResultDTO> aceptar(@Valid @RequestBody InvitacionRespuestaDTO body) {
+        return ResponseEntity.ok(invitaciones.aceptar(body.getInvitationId(), body.getCode()));
+    }
+
+    @PostMapping(value = "/invitations/decline", produces = "application/json")
+    public ResponseEntity<ResultDTO> rechazar(@Valid @RequestBody InvitacionRespuestaDTO body) {
+        return ResponseEntity.ok(invitaciones.rechazar(body.getInvitationId()));
     }
 
     /* En remove-member y display-name el userId del cuerpo es el MIEMBRO

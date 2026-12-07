@@ -8,7 +8,7 @@ Feature: User Management API Tests
     # existen en la base de desarrollo. Cada ejecucion se crea el suyo.
     * def correo = 'karate_users_' + java.lang.System.currentTimeMillis() + '_' + java.util.UUID.randomUUID() + '@ohchurus.com'
     Given path '/v1/auth/register'
-    And request { name: 'Karate Usuario', email: '#(correo)', password: 'Karate123!', budgetStartDay: 1 }
+    And request { name: 'Karate Usuario', email: '#(correo)', password: 'Karate123!', budgetStartDay: 1, aceptaPrivacidad: true }
     When method POST
     Then status 200
     And match response.correct == true

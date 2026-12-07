@@ -107,6 +107,19 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD en el .env}
       SECRET: ${SECRET:?definir SECRET en el .env (32 bytes o mas)}
       EXP_TIME: ${EXP_TIME:-864000000}
+      # Lo que deja hacer esta instalacion. Sin definir: lo seguro (registro
+      # cerrado, sin borrar la cuenta, sin correo). La instancia publica de
+      # las tiendas los define en su .env (documentación/publicacion).
+      REGISTRO_ABIERTO: ${REGISTRO_ABIERTO:-false}
+      BORRAR_CUENTA_HABILITADO: ${BORRAR_CUENTA_HABILITADO:-false}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
     mem_limit: 448m
     networks:
       - oh-churus-network

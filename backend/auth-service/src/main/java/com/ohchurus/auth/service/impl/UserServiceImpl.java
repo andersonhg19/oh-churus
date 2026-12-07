@@ -33,6 +33,10 @@ public class UserServiceImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
 
+    /** Version de la politica de privacidad que acepta quien se registra hoy. */
+    @org.springframework.beans.factory.annotation.Value("${app.privacidad.version:1.0}")
+    private String versionDePrivacidad = "1.0";
+
     public UserServiceImpl(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
                            UserMapper userMapper) {
@@ -61,7 +65,7 @@ public class UserServiceImpl implements UserService {
             alta.setEmail(dto.getEmail());
             alta.setPassword(dto.getPassword());
             alta.setBudgetStartDay(dto.getBudgetStartDay());
-            return createUser(alta);
+            return createUser(alta, Boolean.TRUE.equals(dto.getAceptaPrivacidad()));
         } catch (Exception e) {
             log.error("Error registering user: {}", e.getMessage(), e);
             return new ResultDTO(false, "No se pudo guardar el usuario", 500);
@@ -86,7 +90,13 @@ public class UserServiceImpl implements UserService {
         }
     }
 
-    private ResultDTO createUser(UserSaveDTO dto) {
+    private ResultDTO createUser(UserSaveDTO dto, boolean aceptaPrivacidad) {
+        /* Ley 1581: sin autorizacion expresa no se tratan datos. El DTO ya lo
+           exige con @AssertTrue; esto es la segunda llave por si alguien
+           llama al servicio sin pasar por el controller. */
+        if (!aceptaPrivacidad) {
+            return new ResultDTO(false, "Debes aceptar la política de privacidad", 400);
+        }
         if (dto.getPassword() == null || dto.getPassword().isBlank()) {
             return new ResultDTO(false, "La contraseña es obligatoria", 101);
         }
@@ -105,10 +115,12 @@ public class UserServiceImpl implements UserService {
                 .password(passwordEncoder.encode(dto.getPassword()))
                 .budgetStartDay(dto.getBudgetStartDay() != null ? dto.getBudgetStartDay() : 1)
                 .active(true)
+                .privacyAcceptedAt(java.time.LocalDateTime.now())
+                .privacyVersion(versionDePrivacidad)
                 .build();
 
         User saved = userRepository.save(user);
-        log.info("User created: {}", saved.getEmail());
+        log.info("User created: {}", saved.getId());
         return new ResultDTO(userMapper.toResultDTO(saved));
     }
 
@@ -140,6 +152,10 @@ public class UserServiceImpl implements UserService {
         }
 
         user.setName(dto.getName());
+        /* Un correo nuevo no esta verificado, aunque el viejo lo estuviera. */
+        if (dto.getEmail() != null && !dto.getEmail().equalsIgnoreCase(user.getEmail())) {
+            user.setEmailVerifiedAt(null);
+        }
         user.setEmail(dto.getEmail());
 
         if (dto.getBudgetStartDay() != null) {

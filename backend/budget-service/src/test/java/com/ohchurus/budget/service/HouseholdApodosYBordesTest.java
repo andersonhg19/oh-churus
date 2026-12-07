@@ -228,20 +228,6 @@ class HouseholdApodosYBordesTest {
         }
 
         @Test
-        @DisplayName("agregar sin persona: el mismo mensaje de siempre, no se guarda nada")
-        void agregarSinPersona() {
-            comoUsuario(ANDY);
-            when(hogares.findByIdAndActiveTrue(HOGAR)).thenReturn(Optional.of(Household.builder().id(HOGAR).active(true).build()));
-            when(miembros.findByHouseholdIdAndUserIdAndActiveTrue(HOGAR, ANDY))
-                    .thenReturn(Optional.of(miembro(ANDY, "OWNER", null)));
-
-            ResultDTO r = servicio.addMember(HOGAR, null);
-
-            assertThat(r.getErrorCode()).isEqualTo(400);
-            verify(miembros, never()).save(any());
-        }
-
-        @Test
         @DisplayName("si el hogar de una membresia ya no existe, sale sin nombre en vez de fallar")
         void hogarSinNombre() {
             when(miembros.findByUserIdAndActiveTrue(ANDY)).thenReturn(List.of(miembro(ANDY, "OWNER", null)));

@@ -1,6 +1,11 @@
 package com.ohchurus.auth.controller;
 
+import com.ohchurus.auth.config.CapacidadesDeLaInstalacion;
 import com.ohchurus.auth.dto.input.AuthenticationRequest;
+import com.ohchurus.auth.dto.input.OlvideMiClaveDTO;
+import com.ohchurus.auth.dto.input.RestablecerClaveDTO;
+import com.ohchurus.auth.dto.input.TokenDTO;
+import com.ohchurus.auth.service.impl.RecuperacionDeCuentaService;
 import com.ohchurus.auth.dto.input.AuthenticationResponse;
 import com.ohchurus.auth.dto.input.UserRegisterDTO;
 import com.ohchurus.auth.dto.output.ResultDTO;
@@ -21,10 +26,44 @@ public class AuthenticationController {
 
     private final AuthenticationService authenticationService;
     private final UserService userService;
+    private final CapacidadesDeLaInstalacion capacidades;
+    private final RecuperacionDeCuentaService recuperacion;
 
-    public AuthenticationController(AuthenticationService authenticationService, UserService userService) {
+    public AuthenticationController(AuthenticationService authenticationService, UserService userService,
+                                    CapacidadesDeLaInstalacion capacidades,
+                                    RecuperacionDeCuentaService recuperacion) {
         this.authenticationService = authenticationService;
         this.userService = userService;
+        this.capacidades = capacidades;
+        this.recuperacion = recuperacion;
+    }
+
+    static final String REGISTRO_CERRADO =
+            "El registro de cuentas nuevas está cerrado en esta instalación. Pídele una cuenta a quien la administra.";
+
+    /**
+     * Que deja hacer esta instalacion (registro, correo, borrar la cuenta).
+     * Publica y sin datos de nadie: la pantalla de entrar la necesita antes
+     * de que haya sesion para saber que botones pintar.
+     */
+    @PostMapping(value = "/capacidades", produces = "application/json")
+    public ResponseEntity<ResultDTO> capacidades() {
+        return ResponseEntity.ok(new ResultDTO(capacidades.resumen()));
+    }
+
+    @PostMapping(value = "/password/forgot", produces = "application/json")
+    public ResponseEntity<ResultDTO> olvideMiClave(@Valid @RequestBody OlvideMiClaveDTO body) {
+        return ResponseEntity.ok(recuperacion.olvideMiClave(body.getEmail()));
+    }
+
+    @PostMapping(value = "/password/reset", produces = "application/json")
+    public ResponseEntity<ResultDTO> restablecerClave(@Valid @RequestBody RestablecerClaveDTO body) {
+        return ResponseEntity.ok(recuperacion.restablecerClave(body.getToken(), body.getPassword()));
+    }
+
+    @PostMapping(value = "/email/verify", produces = "application/json")
+    public ResponseEntity<ResultDTO> verificarCorreo(@Valid @RequestBody TokenDTO body) {
+        return ResponseEntity.ok(recuperacion.verificarCorreo(body.getToken()));
     }
 
     @PostMapping(value = "/login", produces = "application/json")
@@ -61,10 +100,18 @@ public class AuthenticationController {
      */
     @PostMapping(value = "/register", produces = "application/json")
     public ResponseEntity<ResultDTO> register(@Valid @RequestBody UserRegisterDTO request) {
+        /* Registro abierto solo si la instalacion lo dice (REGISTRO_ABIERTO).
+           En la de la familia, cerrado: las cuentas las crea el admin. */
+        if (!capacidades.registroAbierto()) {
+            return ResponseEntity.ok(new ResultDTO(false, REGISTRO_CERRADO, 403));
+        }
         ResultDTO creado = userService.register(request);
         if (!creado.isCorrect()) {
             return ResponseEntity.ok(creado);
         }
+        /* Con SMTP, el enlace para verificar el correo sale ya. Sin SMTP no
+           pasa nada: verificar no es requisito para entrar. */
+        recuperacion.enviarVerificacionAlCorreo(request.getEmail());
         try {
             AuthenticationResponse sesion = authenticationService.authenticate(
                     new AuthenticationRequest(request.getEmail(), request.getPassword()));

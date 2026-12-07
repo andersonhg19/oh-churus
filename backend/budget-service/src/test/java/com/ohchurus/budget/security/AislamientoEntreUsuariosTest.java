@@ -5,6 +5,7 @@ import com.auth0.jwt.algorithms.Algorithm;
 import com.ohchurus.budget.entity.BudgetAllocation;
 import com.ohchurus.budget.entity.Category;
 import com.ohchurus.budget.entity.Household;
+import com.ohchurus.budget.entity.HouseholdInvitation;
 import com.ohchurus.budget.entity.HouseholdMember;
 import com.ohchurus.budget.entity.Movement;
 import com.ohchurus.budget.entity.ScheduledMovement;
@@ -12,6 +13,7 @@ import com.ohchurus.budget.enums.CategoryType;
 import com.ohchurus.budget.enums.Frequency;
 import com.ohchurus.budget.repository.BudgetAllocationRepository;
 import com.ohchurus.budget.repository.CategoryRepository;
+import com.ohchurus.budget.repository.HouseholdInvitationRepository;
 import com.ohchurus.budget.repository.HouseholdMemberRepository;
 import com.ohchurus.budget.repository.HouseholdRepository;
 import com.ohchurus.budget.repository.MovementRepository;
@@ -90,6 +92,7 @@ class AislamientoEntreUsuariosTest {
     @Autowired private BudgetAllocationRepository asignaciones;
     @Autowired private HouseholdRepository hogares;
     @Autowired private HouseholdMemberRepository miembros;
+    @Autowired private HouseholdInvitationRepository invitaciones;
 
     @Value("${secret}") private String secreto;
 
@@ -492,6 +495,35 @@ class AislamientoEntreUsuariosTest {
         }
 
         @Test
+        @DisplayName("no puede sacar un codigo de invitacion al hogar de Ana")
+        void codigoDeHogarAjeno() throws Exception {
+            String r = atacar("/v1/household/invitations/code", "{\"householdId\":" + hogarDeAna + "}");
+            assertThat(r).contains("\"correct\":false").doesNotContain("\"code\"");
+            assertThat(invitaciones.findByHouseholdIdAndStatus(hogarDeAna, HouseholdInvitation.PENDIENTE))
+                    .as("Bruno se fabrico un codigo para entrar al hogar de Ana").isEmpty();
+        }
+
+        @Test
+        @DisplayName("no puede aceptar ni rechazar la invitacion que le llego a otra persona")
+        void invitacionAjena() throws Exception {
+            invitaciones.deleteAll();
+            Long paraCarla = invitaciones.save(HouseholdInvitation.builder()
+                    .householdId(hogarDeAna).invitedBy(ANA).invitedUserId(3L)
+                    .status(HouseholdInvitation.PENDIENTE)
+                    .createdAt(java.time.LocalDateTime.now())
+                    .expiresAt(java.time.LocalDateTime.now().plusDays(7)).build()).getId();
+
+            atacar("/v1/household/invitations/accept", "{\"invitationId\":" + paraCarla + "}");
+            atacar("/v1/household/invitations/decline", "{\"invitationId\":" + paraCarla + "}");
+
+            assertThat(miembros.existsByHouseholdIdAndUserIdAndActiveTrue(hogarDeAna, BRUNO))
+                    .as("Bruno entro al hogar de Ana con una invitacion que no era suya").isFalse();
+            assertThat(invitaciones.findById(paraCarla).orElseThrow().getStatus())
+                    .as("Bruno le respondio a Carla su invitacion").isEqualTo(HouseholdInvitation.PENDIENTE);
+            invitaciones.deleteAll();
+        }
+
+        @Test
         @DisplayName("no puede ponerle apodo a Ana en el hogar de Ana")
         void apodoEnHogarAjeno() throws Exception {
             atacar("/v1/household/display-name",
@@ -510,6 +542,48 @@ class AislamientoEntreUsuariosTest {
             assertThat(miembros.existsByHouseholdIdAndUserIdAndActiveTrue(hogarDeAna, ANA))
                     .as("echaron a Ana de su propia casa")
                     .isTrue();
+        }
+    }
+
+    // ========================================================================
+    @Nested
+    @DisplayName("Borrar la cuenta: solo se borran los datos de quien confirmo con su contrasena")
+    class BorrarLaCuenta {
+
+        private String comprobanteDe(Long userId) {
+            return JWT.create().withIssuer("auth-service").withAudience("borrar-cuenta")
+                    .withClaim("userId", userId)
+                    .withExpiresAt(new Date(System.currentTimeMillis() + 60_000))
+                    .sign(Algorithm.HMAC256(secreto + "|borrar-cuenta"));
+        }
+
+        private void anaSigueIntacta() {
+            assertThat(movimientos.findById(movimientoDeAna)).as("borraron un movimiento de Ana").isPresent();
+            assertThat(categorias.findById(categoriaDeAna)).as("borraron una categoria de Ana").isPresent();
+            assertThat(programados.findById(programadoDeAna)).as("borraron un programado de Ana").isPresent();
+        }
+
+        @Test
+        @DisplayName("con el comprobante de Ana pero la sesion de Bruno no se borra nada de Ana")
+        void comprobanteAjeno() throws Exception {
+            String r = atacar("/v1/account/erase", "{\"confirmacion\":\"" + comprobanteDe(ANA) + "\"}");
+            assertThat(r).contains("\"correct\":false");
+            anaSigueIntacta();
+        }
+
+        @Test
+        @DisplayName("con su propio comprobante, Bruno solo puede borrar lo suyo")
+        void soloLoPropio() throws Exception {
+            atacar("/v1/account/erase", "{\"confirmacion\":\"" + comprobanteDe(BRUNO) + "\",\"userId\":" + ANA + "}");
+            anaSigueIntacta();
+        }
+
+        @Test
+        @DisplayName("un token de sesion no sirve como comprobante")
+        void laSesionNoEsComprobante() throws Exception {
+            String sesionDeBruno = tokenDeBruno().substring("Bearer ".length());
+            String r = atacar("/v1/account/erase", "{\"confirmacion\":\"" + sesionDeBruno + "\"}");
+            assertThat(r).contains("\"correct\":false").contains("\"errorCode\":403");
         }
     }
 

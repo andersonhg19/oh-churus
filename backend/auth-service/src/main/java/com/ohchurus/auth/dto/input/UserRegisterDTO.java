@@ -1,9 +1,11 @@
 package com.ohchurus.auth.dto.input;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -52,4 +54,13 @@ public class UserRegisterDTO {
     @Min(value = 1, message = "debe estar entre 1 y 31")
     @Max(value = 31, message = "debe estar entre 1 y 31")
     private Integer budgetStartDay;
+
+    /**
+     * Autorizacion del tratamiento de datos (Ley 1581 de 2012, art. 9): previa,
+     * expresa e informada. Sin la casilla marcada no hay cuenta. Se guarda con
+     * la fecha y la version de la politica (User.privacyAcceptedAt).
+     */
+    @NotNull(message = "debes aceptar la política de privacidad")
+    @AssertTrue(message = "debes aceptar la política de privacidad")
+    private Boolean aceptaPrivacidad;
 }

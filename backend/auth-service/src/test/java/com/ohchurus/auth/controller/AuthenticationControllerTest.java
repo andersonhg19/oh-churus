@@ -50,6 +50,17 @@ class AuthenticationControllerTest {
     @MockBean
     private SecParams secParams;
 
+    @MockBean
+    private com.ohchurus.auth.config.CapacidadesDeLaInstalacion capacidades;
+
+    @MockBean
+    private com.ohchurus.auth.service.impl.RecuperacionDeCuentaService recuperacion;
+
+    @org.junit.jupiter.api.BeforeEach
+    void registroAbierto() {
+        when(capacidades.registroAbierto()).thenReturn(true);
+    }
+
     @Test
     @DisplayName("POST /v1/auth/login - Should return token on valid login")
     void loginSuccess() throws Exception {
@@ -130,6 +141,7 @@ class AuthenticationControllerTest {
         dto.setName("New User");
         dto.setEmail("new@ohchurus.com");
         dto.setPassword("Password123!");
+        dto.setAceptaPrivacidad(true);
 
         when(userService.register(any())).thenReturn(new ResultDTO(true, "OK", 0));
 
@@ -171,7 +183,7 @@ class AuthenticationControllerTest {
         mockMvc.perform(post("/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"id\":1,\"name\":\"Intruso\",\"email\":\"intruso@evil.com\","
-                                + "\"password\":\"Password123!\"}"))
+                                + "\"password\":\"Password123!\",\"aceptaPrivacidad\":true}"))
                 .andExpect(status().isOk());
 
         verify(userService, never()).saveAndUpdate(any());

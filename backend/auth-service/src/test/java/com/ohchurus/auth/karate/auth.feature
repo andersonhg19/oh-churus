@@ -10,7 +10,7 @@ Feature: Authentication API Tests
 
   Scenario: Register new user
     Given path '/v1/auth/register'
-    And request { name: 'Karate Test User', email: '#(correo)', password: 'Karate123!' }
+    And request { name: 'Karate Test User', email: '#(correo)', password: 'Karate123!', aceptaPrivacidad: true }
     When method POST
     Then status 200
     And match response.correct == true
@@ -23,7 +23,7 @@ Feature: Authentication API Tests
 
   Scenario: Login with valid credentials
     Given path '/v1/auth/register'
-    And request { name: 'Karate Login', email: '#(correo)', password: 'Karate123!' }
+    And request { name: 'Karate Login', email: '#(correo)', password: 'Karate123!', aceptaPrivacidad: true }
     When method POST
     Then status 200
     And match response.correct == true
@@ -40,7 +40,7 @@ Feature: Authentication API Tests
 
   Scenario: Login with invalid password
     Given path '/v1/auth/register'
-    And request { name: 'Karate Password', email: '#(correo)', password: 'Karate123!' }
+    And request { name: 'Karate Password', email: '#(correo)', password: 'Karate123!', aceptaPrivacidad: true }
     When method POST
     Then status 200
 
@@ -62,14 +62,40 @@ Feature: Authentication API Tests
 
   Scenario: Register with duplicate email should fail
     Given path '/v1/auth/register'
-    And request { name: 'Karate Duplicado', email: '#(correo)', password: 'Karate123!' }
+    And request { name: 'Karate Duplicado', email: '#(correo)', password: 'Karate123!', aceptaPrivacidad: true }
     When method POST
     Then status 200
     And match response.correct == true
 
     Given path '/v1/auth/register'
-    And request { name: 'Otro Cualquiera', email: '#(correo)', password: 'Pass123!' }
+    And request { name: 'Otro Cualquiera', email: '#(correo)', password: 'Pass123!', aceptaPrivacidad: true }
     When method POST
     Then status 200
     And match response.correct == false
     And match response.errorCode == 102
+
+  # Lo que deja hacer la instalacion, sin sesion. El CI abre el registro
+  # (REGISTRO_ABIERTO=true en su .env) y no tiene SMTP.
+  Scenario: Capacidades de la instalacion sin sesion
+    Given path '/v1/auth/capacidades'
+    And request {}
+    When method POST
+    Then status 200
+    And match response.correct == true
+    And match response.object.registroAbierto == true
+    And match response.object.correoDisponible == false
+
+  Scenario: Sin SMTP, olvidar la contrasena no finge que envia un correo
+    Given path '/v1/auth/password/forgot'
+    And request { email: '#(correo)' }
+    When method POST
+    Then status 200
+    And match response.correct == false
+    And match response.errorCode == 503
+
+  Scenario: Registrarse sin aceptar la politica de privacidad no crea la cuenta
+    Given path '/v1/auth/register'
+    And request { name: 'Karate Sin Permiso', email: '#(correo)', password: 'Karate123!' }
+    When method POST
+    Then status 200
+    And match response.correct == false

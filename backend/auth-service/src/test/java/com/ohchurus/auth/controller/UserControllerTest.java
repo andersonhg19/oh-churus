@@ -45,6 +45,12 @@ class UserControllerTest {
     @MockBean
     private SecParams secParams;
 
+    @MockBean
+    private com.ohchurus.auth.service.impl.RecuperacionDeCuentaService recuperacion;
+
+    @MockBean
+    private com.ohchurus.auth.service.impl.BorradoDeCuentaService borrado;
+
     @Test
     @DisplayName("POST /v1/users/save - Should save user")
     void saveUser() throws Exception {

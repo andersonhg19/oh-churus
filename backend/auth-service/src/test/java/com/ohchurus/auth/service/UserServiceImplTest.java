@@ -103,7 +103,21 @@ class UserServiceImplTest {
             alta.setEmail(testSaveDTO.getEmail());
             alta.setPassword(testSaveDTO.getPassword());
             alta.setBudgetStartDay(testSaveDTO.getBudgetStartDay());
+            alta.setAceptaPrivacidad(true);
             return userService.register(alta);
+        }
+
+        @Test
+        @DisplayName("register sin aceptar la politica de privacidad no crea nada (Ley 1581)")
+        void sinAutorizacionNoCrea() {
+            com.ohchurus.auth.dto.input.UserRegisterDTO alta = new com.ohchurus.auth.dto.input.UserRegisterDTO();
+            alta.setName(testSaveDTO.getName());
+            alta.setEmail(testSaveDTO.getEmail());
+            alta.setPassword(testSaveDTO.getPassword());
+            ResultDTO result = userService.register(alta);
+            assertFalse(result.isCorrect());
+            assertEquals(400, result.getErrorCode());
+            verify(userRepository, never()).save(any());
         }
 
         @Test
@@ -515,6 +529,7 @@ class UserServiceImplTest {
             alta.setName("Test User");
             alta.setEmail("test@ohchurus.com");
             alta.setPassword("Password123!");
+            alta.setAceptaPrivacidad(true);
             ResultDTO result = userService.register(alta);
             assertFalse(result.isCorrect());
             assertEquals(500, result.getErrorCode());

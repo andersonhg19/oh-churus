@@ -16,4 +16,6 @@ public class ResultUserDTO {
     private Boolean active;
     private String currency;
     private Integer decimalPlaces;
+    /** ¿Verifico su correo? Lo rellena UserMapperImpl a partir de emailVerifiedAt. */
+    private Boolean emailVerified;
 }

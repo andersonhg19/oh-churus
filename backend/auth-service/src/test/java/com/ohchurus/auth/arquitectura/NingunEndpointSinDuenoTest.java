@@ -74,6 +74,17 @@ class NingunEndpointSinDuenoTest {
                         + "que consultar. Lo que protege es la contrasena, no el aislamiento", null));
         EXENTAS.put("/v1/auth/register", new Exencion(
                 "publica por definicion: crea una cuenta nueva, no toca ninguna existente", null));
+        EXENTAS.put("/v1/auth/capacidades", new Exencion(
+                "publica y sin datos de nadie: solo dice si/no de lo que deja hacer la instalacion", null));
+        EXENTAS.put("/v1/auth/password/forgot", new Exencion(
+                "publica por definicion (quien olvido la clave no tiene token); responde lo mismo "
+                        + "exista o no el correo, y el enlace solo llega al correo de la cuenta", null));
+        EXENTAS.put("/v1/auth/password/reset", new Exencion(
+                "publica por definicion: lo que la protege es el token de un solo uso del correo "
+                        + "(LaCuentaSeRecuperaPorCorreoTest)", null));
+        EXENTAS.put("/v1/auth/email/verify", new Exencion(
+                "publica por definicion: lo que la protege es el token de un solo uso del correo "
+                        + "(LaCuentaSeRecuperaPorCorreoTest)", null));
     }
 
     /**

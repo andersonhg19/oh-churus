@@ -39,6 +39,15 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Correo saliente (recuperar la contrasena, verificar el correo).
+             Solo se usa si hay SMTP configurado (SMTP_HOST); sin el, esas
+             funciones quedan apagadas. El JavaMailSender se arma a mano en
+             CorreoPorSmtp para que Boot no lo autoconfigure ni lo meta en el
+             /actuator/health: un SMTP caido no puede tumbar el healthcheck. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
 
         <!-- springdoc: la especificacion OpenAPI se genera del codigo, no se
              escribe a mano. La version la fija el pom padre. -->

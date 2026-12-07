@@ -42,6 +42,12 @@ public class SecurityConfig {
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .requestMatchers("/v1/auth/login").permitAll()
                         .requestMatchers("/v1/auth/register").permitAll()
+                        /* Sin sesion por definicion: quien olvido la clave no
+                           tiene token, y el enlace del correo se abre sin
+                           sesion. Lo que protege es el token de un solo uso. */
+                        .requestMatchers("/v1/auth/capacidades",
+                                "/v1/auth/password/forgot", "/v1/auth/password/reset",
+                                "/v1/auth/email/verify").permitAll()
                         /* Administracion: usuarios de otros, roles, modulos y
                            permisos. Todo lo que hay debajo de /v1/admin exige
                            el rol, y la regla vive aqui —en el propio servicio—

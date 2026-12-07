@@ -172,6 +172,9 @@ jobs:
           {
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
             echo "SECRET=$(openssl rand -hex 32)"
+            # Karate se da de alta en cada escenario: el registro va abierto,
+            # como en la instancia publica (por defecto esta cerrado).
+            echo "REGISTRO_ABIERTO=true"
           } > .env
           docker compose up -d --build postgres discovery-service gateway-service auth-service budget-service
 

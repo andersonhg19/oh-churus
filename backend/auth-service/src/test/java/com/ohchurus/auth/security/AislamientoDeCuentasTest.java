@@ -118,6 +118,31 @@ class AislamientoDeCuentasTest {
     }
 
     @Test
+    @DisplayName("no puede borrar la cuenta de Ana, ni sabiendo su contrasena: solo se borra la del token")
+    void borrarLaCuentaDeOtra() throws Exception {
+        /* El cuerpo no lleva id: la cuenta es la del token. Con la clave de Ana
+           tampoco sirve, porque se compara con la de Bruno. */
+        String r = atacar("/v1/users/delete-account",
+                "{\"password\":\"ClaveDeAna1\",\"confirmacion\":\"BORRAR\",\"id\":" + idDeAna + "}");
+        assertThat(r).contains("\"correct\":false");
+        assertThat(usuarios.findById(idDeAna)).get()
+                .as("la cuenta de Ana sigue viva y con su correo")
+                .satisfies(ana -> {
+                    assertThat(ana.getActive()).isTrue();
+                    assertThat(ana.getEmail()).isEqualTo("ana@ohchurus.com");
+                });
+        assertThat(usuarios.findById(idDeBruno)).get().extracting(User::getActive).isEqualTo(true);
+    }
+
+    @Test
+    @DisplayName("pedir la verificacion del correo solo actua sobre la cuenta del token")
+    void verificacionSoloDeLaPropia() throws Exception {
+        String r = atacar("/v1/users/email/send-verification", "{\"email\":\"ana@ohchurus.com\"}");
+        assertThat(r).doesNotContain("ana@ohchurus.com");
+        assertThat(usuarios.findById(idDeAna).orElseThrow().getEmailVerifiedAt()).isNull();
+    }
+
+    @Test
     @DisplayName("el listado no es un directorio: sin correo solo se ve a si mismo")
     void listadoNoEsDirectorio() throws Exception {
         String r = atacar("/v1/users/all", "{\"page\":0,\"size\":50}");

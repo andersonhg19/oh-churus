@@ -83,6 +83,10 @@ public class AuditLog {
         ROLE_UPDATE,
         ROLE_DEACTIVATE,
         ROLES_ASSIGNED,
-        PERMISSION_CHANGE
+        PERMISSION_CHANGE,
+        /* Ola tiendas: cuentas que se recuperan, se verifican y se borran. */
+        PASSWORD_RESET,
+        EMAIL_VERIFIED,
+        ACCOUNT_ERASED
     }
 }

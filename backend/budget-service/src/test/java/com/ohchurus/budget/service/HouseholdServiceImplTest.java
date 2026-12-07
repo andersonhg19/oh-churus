@@ -126,47 +126,6 @@ class HouseholdServiceImplTest {
     }
 
     @Nested
-    @DisplayName("addMember")
-    class AddMemberTests {
-
-        @Test
-        @DisplayName("Should add a new member as MEMBER role")
-        void shouldAddMember() {
-            when(memberRepository.findByUserIdAndActiveTrue(2L)).thenReturn(List.of());
-            when(memberRepository.save(any(HouseholdMember.class))).thenReturn(member(2L));
-
-            ResultDTO result = householdService.addMember(HOUSEHOLD_ID, 2L);
-
-            assertTrue(result.isCorrect());
-            verify(memberRepository).save(argThat(m -> "MEMBER".equals(m.getRole())));
-        }
-
-        @Test
-        @DisplayName("Should reject when user is already a member")
-        void shouldRejectDuplicateMember() {
-            when(memberRepository.findByUserIdAndActiveTrue(2L)).thenReturn(List.of(member(2L)));
-
-            ResultDTO result = householdService.addMember(HOUSEHOLD_ID, 2L);
-
-            assertFalse(result.isCorrect());
-            assertEquals(400, result.getErrorCode());
-            verify(memberRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("Should return 500 when persistence fails")
-        void shouldHandleException() {
-            when(memberRepository.findByUserIdAndActiveTrue(2L)).thenReturn(List.of());
-            when(memberRepository.save(any(HouseholdMember.class))).thenThrow(new RuntimeException("DB error"));
-
-            ResultDTO result = householdService.addMember(HOUSEHOLD_ID, 2L);
-
-            assertFalse(result.isCorrect());
-            assertEquals(500, result.getErrorCode());
-        }
-    }
-
-    @Nested
     @DisplayName("removeMember")
     class RemoveMemberTests {
 
@@ -219,49 +178,6 @@ class HouseholdServiceImplTest {
 
             assertFalse(result.isCorrect());
             assertEquals(500, result.getErrorCode());
-        }
-    }
-
-    @Nested
-    @DisplayName("invitarPorCorreo")
-    class InvitarPorCorreoTests {
-
-        @Test
-        @DisplayName("Resuelve el correo contra el directorio y mete a ese usuario")
-        void invitaAlDuenoDelCorreo() {
-            when(directorio.idPorCorreo("bruno@ohchurus.com")).thenReturn(2L);
-            when(memberRepository.findByUserIdAndActiveTrue(2L)).thenReturn(List.of());
-            when(memberRepository.save(any(HouseholdMember.class))).thenReturn(member(2L));
-
-            ResultDTO result = householdService.invitarPorCorreo(HOUSEHOLD_ID, "bruno@ohchurus.com");
-
-            assertTrue(result.isCorrect());
-            verify(memberRepository).save(argThat(m -> Long.valueOf(2L).equals(m.getUserId())
-                    && "MEMBER".equals(m.getRole())));
-        }
-
-        @Test
-        @DisplayName("Un correo que no existe no mete a nadie")
-        void correoDesconocido() {
-            when(directorio.idPorCorreo("nadie@ohchurus.com")).thenReturn(null);
-
-            ResultDTO result = householdService.invitarPorCorreo(HOUSEHOLD_ID, "nadie@ohchurus.com");
-
-            assertFalse(result.isCorrect());
-            assertEquals(400, result.getErrorCode());
-            verify(memberRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("No se invita a un hogar que no existe")
-        void hogarInexistente() {
-            when(householdRepository.findByIdAndActiveTrue(999L)).thenReturn(Optional.empty());
-
-            ResultDTO result = householdService.invitarPorCorreo(999L, "bruno@ohchurus.com");
-
-            assertFalse(result.isCorrect());
-            assertEquals(404, result.getErrorCode());
-            verify(directorio, never()).idPorCorreo(any());
         }
     }
 

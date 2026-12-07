@@ -79,68 +79,10 @@ class HouseholdNoSeSecuestraTest {
         SecurityContextHolder.clearContext();
     }
 
-    @Nested
-    @DisplayName("Agregar")
-    class Agregar {
-
-        @Test
-        @DisplayName("no se agrega por id a quien ya vive en otro hogar activo")
-        void yaTieneHogar() {
-            comoUsuario(INTRUSO);
-            when(memberRepository.findByUserIdAndActiveTrue(VICTIMA))
-                    .thenReturn(List.of(miembro(HOGAR_VICTIMA, VICTIMA, "OWNER")));
-
-            ResultDTO r = servicio.addMember(HOGAR_INTRUSO, VICTIMA);
-
-            assertFalse(r.isCorrect());
-            assertEquals(400, r.getErrorCode());
-            verify(memberRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("una membresia en un hogar ya borrado no cuenta: se puede agregar")
-        void hogarBorradoNoCuenta() {
-            comoUsuario(INTRUSO);
-            when(householdRepository.findByIdAndActiveTrue(77L)).thenReturn(Optional.empty());
-            when(memberRepository.findByUserIdAndActiveTrue(VICTIMA))
-                    .thenReturn(List.of(miembro(77L, VICTIMA, "OWNER")));
-            when(memberRepository.save(any(HouseholdMember.class))).thenAnswer(i -> i.getArgument(0));
-
-            ResultDTO r = servicio.addMember(HOGAR_INTRUSO, VICTIMA);
-
-            assertTrue(r.isCorrect());
-        }
-
-        @Test
-        @DisplayName("invitar un correo inexistente y uno con hogar responde exactamente igual")
-        void sinEnumeracion() {
-            comoUsuario(INTRUSO);
-            when(directorio.idPorCorreo("nadie@ohchurus.com")).thenReturn(null);
-            when(directorio.idPorCorreo("andy@ohchurus.com")).thenReturn(VICTIMA);
-            when(memberRepository.findByUserIdAndActiveTrue(VICTIMA))
-                    .thenReturn(List.of(miembro(HOGAR_VICTIMA, VICTIMA, "MEMBER")));
-
-            ResultDTO inexistente = servicio.invitarPorCorreo(HOGAR_INTRUSO, "nadie@ohchurus.com");
-            ResultDTO conHogar = servicio.invitarPorCorreo(HOGAR_INTRUSO, "andy@ohchurus.com");
-
-            assertFalse(inexistente.isCorrect());
-            assertFalse(conHogar.isCorrect());
-            assertEquals(inexistente.getMessage(), conHogar.getMessage());
-            assertEquals(inexistente.getErrorCode(), conHogar.getErrorCode());
-            verify(memberRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("quien no es OWNER sigue sin poder agregar")
-        void soloElDueno() {
-            comoUsuario(VICTIMA);
-
-            ResultDTO r = servicio.addMember(HOGAR_INTRUSO, 9L);
-
-            assertFalse(r.isCorrect());
-            verify(memberRepository, never()).save(any());
-        }
-    }
+    /* "Agregar" ya no existe: entrar a un hogar exige aceptar una invitacion.
+       Lo que aqui se probaba (no meter a nadie que ya tiene hogar, no
+       delatar que correos existen, solo el OWNER invita) esta ahora en
+       InvitacionesAlHogarTest. */
 
     @Nested
     @DisplayName("Salir")

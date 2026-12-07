@@ -124,6 +124,9 @@ class NingunEndpointSinDuenoTest {
         EXENTAS.put("/v1/household/create", new Exencion(
                 "crea un hogar nuevo cuyo OWNER es quien llama; no toca nada existente", null));
         // /v1/household/invite ya tiene su caso en la matriz (autoinvitarse).
+        EXENTAS.put("/v1/household/invitations/mine", new Exencion(
+                "no recibe ningun id: lista las invitaciones dirigidas a quien pide (sale del token)",
+                "/v1/household/invitations/accept"));
     }
 
     /**

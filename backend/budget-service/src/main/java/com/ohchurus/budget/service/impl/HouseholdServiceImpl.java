@@ -1,6 +1,5 @@
 package com.ohchurus.budget.service.impl;
 
-import com.ohchurus.budget.client.DirectorioDeUsuarios;
 import com.ohchurus.budget.dto.output.ResultDTO;
 import com.ohchurus.budget.entity.BudgetAllocation;
 import com.ohchurus.budget.entity.Category;
@@ -30,18 +29,15 @@ public class HouseholdServiceImpl {
     private final HouseholdMemberRepository memberRepository;
     private final CategoryRepository categoryRepository;
     private final BudgetAllocationRepository allocationRepository;
-    private final DirectorioDeUsuarios directorio;
 
     public HouseholdServiceImpl(HouseholdRepository householdRepository,
                                  HouseholdMemberRepository memberRepository,
                                  CategoryRepository categoryRepository,
-                                 BudgetAllocationRepository allocationRepository,
-                                 DirectorioDeUsuarios directorio) {
+                                 BudgetAllocationRepository allocationRepository) {
         this.householdRepository = householdRepository;
         this.memberRepository = memberRepository;
         this.categoryRepository = categoryRepository;
         this.allocationRepository = allocationRepository;
-        this.directorio = directorio;
     }
 
     public ResultDTO create(String name, Long ownerUserId) {
@@ -68,77 +64,11 @@ public class HouseholdServiceImpl {
         }
     }
 
-    /**
-     * Invitar por CORREO. El id del invitado NO llega del cliente: lo resuelve
-     * el servidor contra auth-service.
-     *
-     * La pantalla pedia el id de fila de la base de datos, un numero que el
-     * usuario no tiene forma de conocer; en la practica el nucleo familiar no
-     * se podia usar. De paso se cierra el otro lado del mismo problema:
-     * tecleando ids al azar se probaba a quien meter, porque son consecutivos.
+    /*
+     * Invitar ya no vive aqui. invitarPorCorreo y addMember METIAN a la persona
+     * en el hogar sin preguntarle; desde la ola de las tiendas entrar exige que
+     * la persona acepte, y todo eso esta en InvitacionesAlHogarService.
      */
-    public ResultDTO invitarPorCorreo(Long householdId, String correo) {
-        try {
-            if (!hogarExiste(householdId)) {
-                return new ResultDTO(false, "Household not found", 404);
-            }
-            if (!esDuenoDelHogar(householdId)) {
-                return new ResultDTO(false, "Household not found", 404);
-            }
-            Long invitado = directorio.idPorCorreo(correo);
-            if (invitado == null) {
-                /* Mismo mensaje que cuando la persona ya tiene hogar: antes
-                   "No existe ningun usuario con ese correo" frente a "User is
-                   already a member" servia para averiguar que correos estan
-                   registrados. */
-                return noSePuedeAgregar();
-            }
-            return addMember(householdId, invitado);
-        } catch (Exception e) {
-            com.ohchurus.budget.util.Transacciones.revertir();
-            log.error("Error inviting by email: {}", e.getMessage(), e);
-            return new ResultDTO(false, "Error adding member", 500);
-        }
-    }
-
-    public ResultDTO addMember(Long householdId, Long userId) {
-        try {
-            /* El hogar tiene que existir y estar activo. Un hogar borrado deja
-               sus filas de miembros activas, asi que el OWNER de una casa ya
-               eliminada seguia pudiendo meter gente en ella. */
-            if (!hogarExiste(householdId)) {
-                return new ResultDTO(false, "Household not found", 404);
-            }
-            /* Solo el dueno del hogar invita. Antes no se comprobaba NADA:
-               cualquiera enviaba {householdId: 1, userId: <el suyo>} y entraba
-               en la casa de otra pareja, viendo todas sus finanzas compartidas.
-               Los householdId son consecutivos, asi que se adivinan probando. */
-            if (!esDuenoDelHogar(householdId)) {
-                return new ResultDTO(false, "Household not found", 404);
-            }
-            /* Solo se agrega a quien NO pertenece ya a un hogar activo (este u
-               otro). Antes el OWNER metia a cualquier usuario existente en su
-               casa sin consentimiento: la victima aparecia en un hogar ajeno,
-               el intruso la veia como "persona de su hogar" y ella no tenia
-               como salir. El mensaje es el mismo exista o no la persona. */
-            if (userId == null || perteneceAUnHogarActivo(userId)) {
-                return noSePuedeAgregar();
-            }
-            HouseholdMember member = HouseholdMember.builder()
-                    .householdId(householdId)
-                    .userId(userId)
-                    .role("MEMBER")
-                    .active(true)
-                    .build();
-            memberRepository.save(member); olvidarApodos();
-            log.info("Member added: household={}, user={}", householdId, userId);
-            return new ResultDTO(member);
-        } catch (Exception e) {
-            com.ohchurus.budget.util.Transacciones.revertir();
-            log.error("Error adding member: {}", e.getMessage(), e);
-            return new ResultDTO(false, "Error adding member", 500);
-        }
-    }
 
     public ResultDTO removeMember(Long householdId, Long userId) {
         try {
@@ -209,20 +139,6 @@ public class HouseholdServiceImpl {
             allocationRepository.save(asignacion);
             log.info("Asignacion {} desactivada tras la expulsion de {}", asignacion.getId(), expulsado);
         }
-    }
-
-    /** Respuesta unica cuando no se puede agregar a alguien, sea cual sea el motivo. */
-    private static ResultDTO noSePuedeAgregar() {
-        return new ResultDTO(false, MENSAJE_NO_SE_PUEDE_AGREGAR, 400);
-    }
-
-    static final String MENSAJE_NO_SE_PUEDE_AGREGAR =
-            "No se pudo agregar a esa persona. Revisa el correo; si ya está en un núcleo familiar, primero debe salir de él.";
-
-    /** ¿Ese usuario ya es miembro activo de algun hogar que siga activo? */
-    private boolean perteneceAUnHogarActivo(Long userId) {
-        return memberRepository.findByUserIdAndActiveTrue(userId).stream()
-                .anyMatch(m -> hogarExiste(m.getHouseholdId()));
     }
 
     /** ¿Existe el hogar y sigue activo? */

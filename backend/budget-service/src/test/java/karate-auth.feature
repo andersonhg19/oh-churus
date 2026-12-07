@@ -7,7 +7,7 @@ Feature: Sesion para las pruebas de presupuesto
   Scenario: Alta y sesion de un usuario recien creado
     * def correo = 'karate_presupuesto_' + java.lang.System.currentTimeMillis() + '@ohchurus.com'
     Given url authUrl + '/v1/auth/register'
-    And request { name: 'Karate Presupuesto', email: '#(correo)', password: 'Karate123!', budgetStartDay: 1 }
+    And request { name: 'Karate Presupuesto', email: '#(correo)', password: 'Karate123!', budgetStartDay: 1, aceptaPrivacidad: true }
     When method POST
     Then status 200
     And match response.correct == true

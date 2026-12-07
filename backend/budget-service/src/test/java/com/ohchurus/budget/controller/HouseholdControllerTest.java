@@ -57,6 +57,9 @@ class HouseholdControllerTest {
     private HouseholdServiceImpl householdService;
 
     @MockBean
+    private com.ohchurus.budget.service.impl.InvitacionesAlHogarService invitaciones;
+
+    @MockBean
     private JWTAuthorizationFilter jwtAuthorizationFilter;
 
     @MockBean
@@ -84,9 +87,9 @@ class HouseholdControllerTest {
     }
 
     @Test
-    @DisplayName("POST /invite delega el correo al servicio, que resuelve el id")
+    @DisplayName("POST /invite delega el correo al servicio de invitaciones (queda pendiente de aceptar)")
     void shouldInviteByEmail() throws Exception {
-        when(householdService.invitarPorCorreo(eq(100L), eq("bruno@ohchurus.com"))).thenReturn(successResult);
+        when(invitaciones.invitarPorCorreo(eq(100L), eq("bruno@ohchurus.com"))).thenReturn(successResult);
 
         mockMvc.perform(post("/v1/household/invite")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -95,7 +98,7 @@ class HouseholdControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.correct").value(true));
 
-        verify(householdService).invitarPorCorreo(100L, "bruno@ohchurus.com");
+        verify(invitaciones).invitarPorCorreo(100L, "bruno@ohchurus.com");
     }
 
     @Test
@@ -107,8 +110,34 @@ class HouseholdControllerTest {
                                 Map.of("householdId", 100, "email", "no-soy-un-correo"))))
                 .andExpect(jsonPath("$.correct").value(false));
 
-        org.mockito.Mockito.verify(householdService, org.mockito.Mockito.never())
+        org.mockito.Mockito.verify(invitaciones, org.mockito.Mockito.never())
                 .invitarPorCorreo(any(), any());
+    }
+
+    @Test
+    @DisplayName("POST /invitations/* delega en el servicio de invitaciones")
+    void invitacionesDelegan() throws Exception {
+        when(invitaciones.crearCodigo(100L)).thenReturn(successResult);
+        when(invitaciones.misInvitaciones()).thenReturn(successResult);
+        when(invitaciones.aceptar(7L, "ABCD-2345")).thenReturn(successResult);
+        when(invitaciones.rechazar(7L)).thenReturn(successResult);
+
+        mockMvc.perform(post("/v1/household/invitations/code").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"householdId\":100}"))
+                .andExpect(jsonPath("$.correct").value(true));
+        mockMvc.perform(post("/v1/household/invitations/mine").contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(jsonPath("$.correct").value(true));
+        mockMvc.perform(post("/v1/household/invitations/accept").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"invitationId\":7,\"code\":\"ABCD-2345\"}"))
+                .andExpect(jsonPath("$.correct").value(true));
+        mockMvc.perform(post("/v1/household/invitations/decline").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"invitationId\":7}"))
+                .andExpect(jsonPath("$.correct").value(true));
+
+        verify(invitaciones).crearCodigo(100L);
+        verify(invitaciones).aceptar(7L, "ABCD-2345");
+        verify(invitaciones).rechazar(7L);
     }
 
     @Test

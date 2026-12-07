@@ -91,7 +91,7 @@ const CategoryDrillDownScreen: React.FC<Props> = ({ route }) => {
         data={movements}
         keyExtractor={(item) => String(item.id)}
         renderItem={({ item }) => (
-          <MovementItem movement={item} onPress={() => rootNavigation.navigate('MovementFormModal', { movement: item })} onConfirm={async () => {
+          <MovementItem movement={item} onPress={() => rootNavigation.navigate('Anotar', { movement: item })} onConfirm={async () => {
             await movementService.confirm(String(item.id)).catch(() => null);
             cargar();
           }} />

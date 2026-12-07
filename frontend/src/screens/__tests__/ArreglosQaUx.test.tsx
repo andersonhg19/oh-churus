@@ -6,7 +6,6 @@ import * as AuthContext from '../../contexts/AuthContext';
 import * as AlcanceContext from '../../contexts/AlcanceContext';
 import InicioScreen from '../inicio/InicioScreen';
 import AnotarScreen from '../anotar/AnotarScreen';
-import MovementFormScreen from '../movements/MovementFormScreen';
 import MovimientosScreen from '../movimientos/MovimientosScreen';
 import Teclado, { accionDeTecla, useTecladoFisico } from '../../components/molecules/Teclado';
 import { casillasDelMes, fechaLarga, maximoPorDefecto, moverDias } from '../../components/molecules/Calendario';
@@ -90,52 +89,16 @@ beforeEach(() => {
 const teclear = (getByLabelText: any, teclas: string[]) => teclas.forEach((t) => fireEvent.press(getByLabelText(t)));
 const colorDe = (el: any) => StyleSheet.flatten(el.props.style)?.color;
 
-describe('Anotar: "Más" no pierde nada', () => {
-  it('pasa monto, categoría, fecha, nota, tarjeta y cuotas al formulario completo', async () => {
+describe('Anotar: ya no hay un formulario aparte', () => {
+  /* El chip "Más" abría el formulario clásico, con otro diseño. Ese formulario
+     se retiró: crear, editar y el sub-gasto son esta misma pantalla. */
+  it('no ofrece "Más" ni salta a otra pantalla', async () => {
     const navegacion = nav();
-    const { findByLabelText, getByLabelText } = render(
+    const { findByLabelText, queryByLabelText } = render(
       <Envoltura><AnotarScreen navigation={navegacion} route={{ params: { tipo: 'EXPENSE', categoriaId: '27' } }} /></Envoltura>);
-    fireEvent.press(await findByLabelText(/Pagado con Fondos del mes/));
-    fireEvent.press(await findByLabelText(/^Tarjeta de Crédito Nu\./));
-    /* El nombre ya dice "Tarjeta": no se repite. */
-    expect(getByLabelText('Pagado con Tarjeta de Crédito Nu. Cambiar')).toBeTruthy();
-    fireEvent.press(getByLabelText('6 cuotas'));
-    teclear(getByLabelText, ['3', '5', 'tres ceros']);
-    fireEvent.changeText(getByLabelText('Nota del movimiento'), 'mercado grande');
-    fireEvent.press(getByLabelText(/^Más opciones/));
-    expect(navegacion.replace).toHaveBeenCalledWith('MovementFormModal', { prefill: expect.objectContaining({
-      amount: 35000, categoryId: '27', type: 'EXPENSE', date: fechaLocalISO(), description: 'mercado grande',
-      confirmed: true, cardId: '7', installments: 6,
-    }) });
-  });
-
-  it('con el ahorro, pasa de qué ahorro sale', async () => {
-    const navegacion = nav();
-    const { findByLabelText, getByLabelText } = render(
-      <Envoltura><AnotarScreen navigation={navegacion} route={{ params: { tipo: 'EXPENSE', categoriaId: '42' } }} /></Envoltura>);
-    fireEvent.press(await findByLabelText(/Pagado con Fondos del mes/));
-    fireEvent.press(await findByLabelText(/^Ahorro viaje\. Hay/));
-    teclear(getByLabelText, ['5', 'tres ceros']);
-    fireEvent.press(getByLabelText(/^Más opciones/));
-    const { prefill } = navegacion.replace.mock.calls[0][1];
-    expect(prefill).toEqual(expect.objectContaining({ fundedFromCategoryId: '2', amount: 5000 }));
-    expect(prefill).not.toHaveProperty('cardId');
-  });
-
-  it('el formulario completo lee el medio y las cuotas y los guarda', async () => {
-    const navegacion = nav();
-    const { findByLabelText, getByText } = render(
-      <Envoltura><MovementFormScreen navigation={navegacion as any} route={{ params: { prefill: {
-        amount: 35000, categoryId: '27', type: 'EXPENSE', date: '2026-11-05', description: 'mercado', confirmed: true,
-        cardId: '7', installments: 6,
-      } } } as any} /></Envoltura>);
-    expect(await findByLabelText('Pagado con Tarjeta de Crédito Nu. Cambiar')).toBeTruthy();
-    expect(await findByLabelText('6 cuotas')).toBeTruthy();
-    await waitFor(() => expect(getByText('Casa')).toBeTruthy());
-    fireEvent.press(getByText('Guardar'));
-    await waitFor(() => expect(movementService.save).toHaveBeenCalledWith(expect.objectContaining({
-      categoryId: '27', amount: 35000, cardId: 7, installments: 6, date: '2026-11-05', description: 'mercado',
-    })));
+    await findByLabelText(/Categoría Casa/);
+    expect(queryByLabelText(/^Más opciones/)).toBeNull();
+    expect(navegacion.replace).not.toHaveBeenCalled();
   });
 });
 
@@ -181,25 +144,13 @@ describe('Cerrar con algo escrito pregunta', () => {
     expect(navegacion.dispatch).toHaveBeenCalledWith({ type: 'GO_BACK' });
   });
 
-  it('formulario completo: lo que llegó de "Más" no se pierde al cerrar sin preguntar', async () => {
-    let alSalir: any = null;
-    const navegacion = nav({ addListener: jest.fn((_ev: string, f: any) => { alSalir = f; return jest.fn(); }) });
-    const { getByText } = render(
-      <Envoltura><MovementFormScreen navigation={navegacion as any} route={{ params: { prefill: { amount: 5000, type: 'EXPENSE' } } } as any} /></Envoltura>);
-    const evento = { preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } };
-    act(() => alSalir(evento));
-    expect(evento.preventDefault).toHaveBeenCalled();
-    expect(getByText('¿Descartar lo escrito?')).toBeTruthy();
-  });
-
-  it('formulario de edición sin cambios cierra sin preguntar', async () => {
+  it('editar sin cambios cierra sin preguntar', async () => {
     let alSalir: any = null;
     const navegacion = nav({ addListener: jest.fn((_ev: string, f: any) => { alSalir = f; return jest.fn(); }) });
     const movement = { id: 'm1', userId: '3', categoryId: '27', categoryType: 'EXPENSE', amount: 9000, date: '2026-11-01', confirmed: true };
-    const { findByText } = render(
-      <Envoltura><MovementFormScreen navigation={navegacion as any} route={{ params: { movement } } as any} /></Envoltura>);
-    await findByText('Actualizar');
-    await waitFor(() => expect(categoryService.getAll).toHaveBeenCalled());
+    const { findByLabelText } = render(
+      <Envoltura><AnotarScreen navigation={navegacion} route={{ params: { movement } } as any} /></Envoltura>);
+    await findByLabelText('Categoría Casa. Cambiar la categoría');
     const evento = { preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } };
     act(() => alSalir(evento));
     expect(evento.preventDefault).not.toHaveBeenCalled();
@@ -243,15 +194,6 @@ describe('La fecha con calendario', () => {
     if (pasado.slice(0, 7) === maximoPorDefecto().slice(0, 7)) {
       expect(getByLabelText(new RegExp(`^${fechaLarga(pasado)}`)).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
     }
-  });
-
-  it('el formulario completo ya no pide escribir "AAAA-MM-DD"', async () => {
-    const { getByLabelText, queryByPlaceholderText } = render(
-      <Envoltura><MovementFormScreen navigation={nav() as any} route={{ params: { prefill: { date: '2026-11-05' } } } as any} /></Envoltura>);
-    expect(queryByPlaceholderText('YYYY-MM-DD')).toBeNull();
-    fireEvent.press(getByLabelText('Fecha 5 de noviembre de 2026. Cambiar la fecha'));
-    fireEvent.press(getByLabelText(/^3 de noviembre de 2026/));
-    expect(getByLabelText('Fecha 3 de noviembre de 2026. Cambiar la fecha')).toBeTruthy();
   });
 });
 
@@ -353,11 +295,11 @@ describe('Cómo se pagó', () => {
     const movement = { id: 'm1', userId: '3', categoryId: '27', categoryType: 'EXPENSE', amount: 5835, date: '2026-11-01',
       confirmed: true, cardId: 7, installmentNumber: 1, installmentTotal: 6 };
     const { findByLabelText, getByLabelText, queryByText } = render(
-      <Envoltura><MovementFormScreen navigation={nav() as any} route={{ params: { movement } } as any} /></Envoltura>);
+      <Envoltura><AnotarScreen navigation={nav()} route={{ params: { movement } } as any} /></Envoltura>);
     fireEvent.press(await findByLabelText('Pagado con Tarjeta de Crédito Nu. Cambiar'));
     expect(queryByText(/Tarjeta Tarjeta/)).toBeNull();
-    fireEvent.press(getByLabelText(/^Ahorro viaje\. Hay/));
-    expect(getByLabelText('Pagado con Con el Ahorro viaje. Cambiar')).toBeTruthy();
+    fireEvent.press(await findByLabelText(/^Ahorro viaje\. Hay/));
+    expect(getByLabelText('Pagado con Del Ahorro viaje. Cambiar')).toBeTruthy();
   });
 });
 

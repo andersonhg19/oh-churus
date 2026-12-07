@@ -229,8 +229,8 @@ falta. No las borres ni las reutilices sin preguntar.
       confirma, y editar el programado solo propaga a sus pendientes lo que
       cambió. Ingresos muestra esperado vs. recibido, e incluye los ingresos
       sueltos no programados.
-    - *Dónde:* `frontend/src/screens/movements/MovementFormScreen.tsx` (estado
-      Pagado / Por pagar); `ScheduledMovementServiceImpl.java` ("solo se propaga
+    - *Dónde:* `frontend/src/screens/anotar/AnotarScreen.tsx` al editar (estado
+      Ya pagado / Por pagar); `ScheduledMovementServiceImpl.java` ("solo se propaga
       lo que cambio"); `frontend/src/screens/ingresos/IngresosScreen.tsx`.
 
 11. **Una sola fuente de cifras.**
@@ -305,6 +305,13 @@ falta. No las borres ni las reutilices sin preguntar.
       ese mes; el mes siguiente vuelve solo. Se validó con la práctica de YNAB,
       EveryDollar y Copilot ("solo este mes"). Quién pone la plata es otra cosa y
       no toca el presupuesto (ola 7.14).
+21. **Editar un movimiento es la misma pantalla que anotarlo** (dic. 2026).
+    - *Por qué:* el dueño lo pidió: editar abría el formulario "clásico", con
+      otro diseño, y crear usaba Anotar. Se retiró el clásico (y el chip "Más"
+      que llevaba a él); la edición y el sub-gasto viven en Anotar sin perder
+      nada de lo que hacía el clásico. No vuelvas a crear un formulario aparte.
+    - *Dónde:* `frontend/src/screens/anotar/AnotarScreen.tsx` (parámetros
+      `movement` y `parentMovement`).
 
 Además siguen vigentes las invariantes técnicas de las olas 1–4 (identidad del
 token, "no existe" en vez de "no puedes", Flyway con `validate`, guardarraíles de

@@ -61,7 +61,6 @@ export const RUTAS: LinkingOptions<any>['config'] = {
       },
     },
     Anotar: { path: 'anotar', parse: { categoriaId: numeroOVacio } },
-    MovementFormModal: 'movimiento',
   },
 };
 

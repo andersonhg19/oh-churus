@@ -31,7 +31,6 @@ import DeudasScreen from '../screens/deudas/DeudasScreen';
 
 // Lo que se conserva tal cual, ahora desde el menu
 import CategoryDrillDownScreen from '../screens/summary/CategoryDrillDownScreen';
-import MovementFormScreen from '../screens/movements/MovementFormScreen';
 import ScheduledScreen from '../screens/scheduled/ScheduledScreen';
 import ScheduledFormScreen from '../screens/scheduled/ScheduledFormScreen';
 import SettingsScreen from '../screens/settings/SettingsScreen';
@@ -262,18 +261,6 @@ const AppNavigator: React.FC = () => {
           <RootStack.Navigator screenOptions={{ headerShown: false }}>
             <RootStack.Screen name="MainTabs" component={ModuleDrawer} />
             <RootStack.Screen name="Anotar" component={pantalla(AnotarScreen)} options={{ presentation: 'fullScreenModal' }} />
-            <RootStack.Screen
-              name="MovementFormModal"
-              component={pantalla(MovementFormScreen)}
-              options={({ route }: any) => ({
-                presentation: 'modal',
-                headerShown: true,
-                title: route.params?.movement ? 'Editar movimiento' : route.params?.parentMovement ? 'Sub-gasto' : 'Nuevo movimiento',
-                headerStyle: { backgroundColor: colors.surface },
-                headerTintColor: colors.text,
-                headerShadowVisible: false,
-              })}
-            />
           </RootStack.Navigator>
         </AlcanceProvider>
       ) : (

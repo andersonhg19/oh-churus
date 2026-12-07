@@ -65,7 +65,12 @@ pantallas comparten el periodo elegido en la barra de arriba.
 
 Monto, categoría, fecha, **nota siempre visible**, "Pagado con" (efectivo, un
 ahorro o una tarjeta, y con tarjeta también el número de cuotas) y quién pagó.
-El botón "Más" abre el formulario completo.
+Tocar el título ("Gasto" / "Ingreso") cambia entre gasto e ingreso.
+
+**Editar un movimiento es esta misma pantalla** con todo precargado (monto,
+categoría, fecha, nota, pagado o por pagar, cómo se pagó) y un botón
+"Eliminar". Lo mismo el sub-gasto que se anota desde "Por confirmar". El
+formulario "clásico" que usaba la edición se retiró (diciembre de 2026).
 
 ### Movimientos
 

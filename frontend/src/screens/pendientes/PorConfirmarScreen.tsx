@@ -280,9 +280,9 @@ const PorConfirmarScreen: React.FC<{ navigation: any; route?: any }> = ({ naviga
                   'Liberar todo o parte de este pago para usar la plata en otra cosa, sin cambiar el presupuesto')}
                 {abierto.shared && miembros.length > 1 && miembros.filter((x) => String(x.userId) !== String(abierto.userId)).map((x) =>
                   accion(`Que lo pague ${x.nombre} esta vez`, 'people', () => reasignar(abierto, x.userId), `Pasarle este pago a ${x.nombre}`))}
-                {abierto.categoryType !== 'INCOME' && accion('Anotar un sub-gasto', 'plus', () => { const p = abierto; setAbierto(null); navigation.navigate('MovementFormModal', { parentMovement: p }); },
+                {abierto.categoryType !== 'INCOME' && accion('Anotar un sub-gasto', 'plus', () => { const p = abierto; setAbierto(null); navigation.navigate('Anotar', { parentMovement: p }); },
                   'Anotar un gasto dentro de este pago')}
-                {accion('Editar', 'list', () => { const p = abierto; setAbierto(null); navigation.navigate('MovementFormModal', { movement: p }); }, 'Editar el pago completo')}
+                {accion('Editar', 'list', () => { const p = abierto; setAbierto(null); navigation.navigate('Anotar', { movement: p }); }, 'Editar el pago completo')}
               </>
             )}
           </View>

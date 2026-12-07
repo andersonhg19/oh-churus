@@ -19,8 +19,9 @@ import { fontSize } from '../theme';
  *
  * NO PROHIBE, OBLIGA A DECIDIR. Si de verdad hace falta algo mas pequeno, se
  * pone en EXCEPCIONES con el motivo al lado, como el punto de color de 8x8 que
- * se pinta con un componente de texto vacio y necesita `fontSize: 1` para que
- * la altura de linea no lo deforme.
+ * pintaba con un componente de texto vacio el formulario clasico de movimientos
+ * (necesitaba `fontSize: 1` para que la altura de linea no lo deformara). Ese
+ * formulario se retiro y hoy no hay ninguna excepcion.
  */
 
 const MINIMO = fontSize.xs;
@@ -33,11 +34,7 @@ const CARPETAS = ['screens', 'components', 'navigation'].map((c) =>
  * Lo que puede ser mas pequeno, y por que.
  * La clave es "<fichero>:<nombreDelEstilo>".
  */
-const EXCEPCIONES: Record<string, string> = {
-  'MovementFormScreen.tsx:statusDot':
-    'No es texto: es un punto de color de 8x8 pintado con un componente de texto vacio. ' +
-    'El fontSize: 1 evita que la altura de linea lo deforme.',
-};
+const EXCEPCIONES: Record<string, string> = {};
 
 function ficherosTsx(dir: string): string[] {
   const encontrados: string[] = [];

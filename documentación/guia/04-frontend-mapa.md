@@ -83,9 +83,7 @@ NavigationContainer (linking solo en web, documentTitle "<título> · Oh Churus"
       │               Plan, ScheduledList, ScheduledForm, CategoryDrillDown, SettingsMain, ExportImport,
       │               PeriodConfig, CurrencyConfig, Household, CategoriesList, CategoryForm,
       │               AdminUsers, AdminRoles, AdminModules, AdminAudit
-      ├── Anotar             (presentation: 'fullScreenModal')
-      └── MovementFormModal  (presentation: 'modal', cabecera con título dinámico:
-                              "Editar movimiento" | "Sub-gasto" | "Nuevo movimiento")
+      └── Anotar             (presentation: 'fullScreenModal'; crear, EDITAR y sub-gasto)
 ```
 
 Antes de todo eso: si `AuthContext.loading` o no se sabe aún si se hizo el onboarding → `Spinner` a pantalla
@@ -122,8 +120,7 @@ pantalla en cada render (si no, se perdería lo escrito). Si registras una panta
 | `CategoriesList` | `/ajustes/categorias` | `screens/categories/CategoriesScreen.tsx` | Ajustes |
 | `CategoryForm` | `/ajustes/categorias/formulario` | `screens/categories/CategoryFormScreen.tsx` | Desde CategoriesList |
 | `AdminUsers` / `AdminRoles` / `AdminModules` / `AdminAudit` | `/ajustes/admin/{usuarios,roles,modulos,auditoria}` | `screens/admin/*.tsx` | Ajustes, solo si `esAdmin && useMenu().puedeVer('AdminUsers')` |
-| `Anotar` (raíz) | `/anotar?categoriaId=` | `screens/anotar/AnotarScreen.tsx` | Inicio (botones Gasto/Ingreso, gestos, hoja de categoría, "Más" de la dona), Ahorros (depositar / usar), Deudas ("Anotar compra" con `pagadoCon: 'tarjeta:<id>'`) |
-| `MovementFormModal` (raíz) | `/movimiento` | `screens/movements/MovementFormScreen.tsx` | Tocar un movimiento en Movimientos / PorConfirmar / CategoryDrillDown (`{ movement }` = editar); "Más" en Anotar (`navigation.replace` con `{ prefill }`) |
+| `Anotar` (raíz) | `/anotar?categoriaId=` | `screens/anotar/AnotarScreen.tsx` | Inicio (botones Gasto/Ingreso, gestos, hoja de categoría, "Más" de la dona), Ahorros (depositar / usar), Deudas ("Anotar compra" con `pagadoCon: 'tarjeta:<id>'`); **editar**: tocar un movimiento en Movimientos / PorConfirmar / CategoryDrillDown (`{ movement }`); **sub-gasto**: PorConfirmar (`{ parentMovement }`) |
 
 ### 2.3 Menú lateral (`MENU` en AppNavigator)
 
@@ -137,8 +134,8 @@ atrás siempre lleva al Inicio, no a la última pantalla mirada.
 
 - `linking.enabled` solo en web. `RUTAS` es la tabla de §2.2; `initialRouteName: 'Inicio'` deja el Inicio debajo
   cuando se entra directo por URL.
-- `sinParametrosObjeto()` quita de la URL los parámetros que son objetos (p. ej. `movement`, `prefill`): al
-  recargar esas pantallas abren su forma por defecto (formulario nuevo).
+- `sinParametrosObjeto()` quita de la URL los parámetros que son objetos (p. ej. `movement`, `parentMovement`): al
+  recargar esas pantallas abren su forma por defecto (Anotar vacío).
 - Parsers: `categoriaId`/`categoryId` solo números (si no, `undefined`); `quien` acepta número o texto (`MIOS`, `DOS`).
 - `irAlInicio(navigation)` y `volverOInicio(navigation)` (atrás si hay a dónde; si no, Inicio). Úsalos en vez de
   `goBack()` a secas en pantallas a las que se puede entrar por URL.
@@ -151,7 +148,6 @@ y solapes:
 | Carpeta | Estado real |
 |---|---|
 | `movimientos/` (MovimientosScreen) | **La lista de movimientos actual** (estilo Monefy). |
-| `movements/` (MovementFormScreen) | **El formulario completo** de un movimiento (crear/editar/borrar), abierto como modal `MovementFormModal`. No es un duplicado de `movimientos/`: es otra cosa con nombre parecido. |
 | `summary/` (CategoryDrillDownScreen) | Resto de la antigua pestaña "Resumen". Sigue registrada y solo se llega desde CategoriaScreen. **Solapa** con `Movimientos?categoriaId=` (que es lo que usa el Inicio). Tipada contra un `SummaryStackParamList` que ya no existe. No sigue el selector Hogar/persona. |
 | `scheduled/` (Programados) | En uso, desde el menú y desde Deudas. Pantalla "de las de siempre" (cabecera nativa, estilo previo). |
 | `categories/` | En uso, solo desde Ajustes. |
@@ -254,12 +250,14 @@ en cada fila la **nota en negrita adelante** (si no hay nota, el nombre de la ca
 En **Todos** la cabecera muestra `+entradas  −salidas`, donde las salidas **excluyen** lo pagado con ahorros
 (`fundedFromCategoryId`) y se dice aparte "y $X pagados con ahorros" (ola 7.5).
 
-Tocar un movimiento → `MovementFormModal` con `{ movement }` (editar).
+Tocar un movimiento → `Anotar` con `{ movement }` (editar, la misma pantalla de crear).
 
 ### 3.3 AnotarScreen (`screens/anotar/AnotarScreen.tsx`) — teclado rápido, modal a pantalla completa
 
 Parámetros: `tipo` (`EXPENSE`|`INCOME`), `categoriaId` (viene elegida desde la dona/Ahorros), `pagadoCon`
-(`'ahorro:<id>'` o `'tarjeta:<id>'`).
+(`'ahorro:<id>'` o `'tarjeta:<id>'`), `movement` (**editar**) y `parentMovement` (**sub-gasto**). Es la única
+pantalla para crear, editar y anotar un sub-gasto: el formulario "clásico" (`MovementFormScreen`, ruta
+`MovementFormModal`) se retiró en diciembre de 2026 porque editar se veía distinto a crear.
 
 - Cabecera de color (rojo gasto, verde ingreso, `VERDE_AHORRO #1FA67A` si es depositar en un ahorro) con ✕,
   título, **pastilla de fecha** ("Hoy"/"Ayer"/dd/mm → `Calendario`) y el monto grande. El texto de la cabecera usa
@@ -279,21 +277,29 @@ Parámetros: `tipo` (`EXPENSE`|`INCOME`), `categoriaId` (viene elegida desde la 
   `accessibilityLabel="Nota del movimiento"`, `maxLength 255`). Es lo que dice en qué se gastó y es lo que se lee
   primero en Movimientos por fecha. **No la escondas detrás de "Más" ni la muevas a una hoja**: para los usuarios es
   lo más importante de esta pantalla.
-- Segmento **Ya pagado / Por pagar** y chip **"Más"** → `navigation.replace('MovementFormModal', { prefill })`
-  pasando TODO lo escrito (monto, categoría, tipo, fecha, nota, confirmado, ahorro o tarjeta + cuotas).
+- Segmento **Ya pagado / Por pagar** (no sale con tarjeta ni en un sub-gasto). Ya no hay chip "Más".
+- **Tocar el título** de la cabecera ("Gasto"/"Ingreso"/"Editar gasto"…) cambia entre gasto e ingreso; si la
+  categoría elegida es del otro tipo, se limpia.
 - Botón del teclado: "Anotar $X" / "Depositar $X" / "Anotar · elige la categoría"; deshabilitado sin monto o sin categoría.
 - Guardar: `movementService.save` (`/movements/save`), recuerda la reciente, toast ("Gasto anotado",
   "Depositado en el ahorro", "Ingreso anotado", o "N cuotas de $X") y `goBack()`.
 - **Salir con algo escrito pregunta** (`ConfirmarDescarte`), también con atrás del navegador/celular
-  (`beforeRemove`). Lo que llegó preelegido (categoría, medio) no cuenta como "escrito".
+  (`beforeRemove`). Lo que llegó preelegido (categoría, medio, o el movimiento que se edita) no cuenta como "escrito".
+- Guardar y borrar usan `useAccionUnica` (cerrojo contra el doble toque).
 
-### 3.4 MovementFormScreen (`screens/movements/MovementFormScreen.tsx`) — formulario completo (modal)
+### 3.4 Editar y sub-gasto (en `AnotarScreen`)
 
-Params: `movement` (editar), `prefill` (desde Anotar "Más"), `parentMovement` (sub-gasto). Tipo, monto (teclado),
-categoría, fecha (`Calendario`), nota, pagado/por pagar, "Pagado con" (ahorro/tarjeta + cuotas), borrar con
-confirmación (`movementService.delete` → `/movements/delete/{id}`), guardar con `useAccionUnica` (evita doble toque).
-Pregunta antes de descartar cambios; Escape cierra en escritorio. Tiene la única excepción de la regla de tamaño
-de fuente (`statusDot`, un punto de color de 8×8).
+- **Editar** (`{ movement }`): precarga monto, categoría (aunque esté inactiva), tipo, fecha, nota, pagado/por pagar
+  y "Pagado con". Cabecera "Editar gasto"/"Editar ingreso", botón del teclado **"Guardar $X"**, toast "Actualizado".
+  Manda el **`id`** a `/movements/save`, y `fundedFromCategoryId`/`cardId` con **0 = "ya no"** para quitar el ahorro
+  o la tarjeta. Las cuotas **no se cambian** al editar (no se manda `installments`; si la compra es a varias cuotas
+  se dice "Cuota N de M. Para cambiar las cuotas, borra la compra y anótala de nuevo."). Una tarjeta que no está en
+  mis tarjetas (la de la pareja) se respeta como "Con tarjeta" y no se pierde al guardar. Con el ahorro, el aviso
+  de saldo suma lo que este movimiento ya había sacado. Chip **"Eliminar"** con confirmación
+  (`movementService.delete` → `/movements/delete/{id}`). Cerrar con cambios pregunta "Los cambios no se han guardado".
+- **Sub-gasto** (`{ parentMovement }`): va en la categoría del padre (no se elige), con `parentMovementId`,
+  `confirmed: true` y sin "Pagado con" ni pagado/por pagar; arriba dice de qué pago cuelga. Botón
+  "Registrar sub-gasto $X", toast "Sub-gasto registrado".
 
 ### 3.5 DeudasScreen (`screens/deudas/DeudasScreen.tsx`) y sus formularios
 
@@ -374,7 +380,7 @@ baja lo libre del mes). Verde de ahorro distinto del verde de ingresos.
   (`/movements/confirm-batch`, con monto cambiado si se editó). Si el servidor rechaza el lote, no se da nada por confirmado.
 - Tocar una fila abre opciones: cambiar el valor (`MontoModal`), **Liberar** plata (`/movements/release/{id}` con
   monto: "este mes no ahorro"), **pasarle el pago a otra persona** (`/movements/reassign/{id}`), editar
-  (`MovementFormModal`).
+  (`Anotar` con `{ movement }`) y anotar un sub-gasto (`Anotar` con `{ parentMovement }`).
 
 ### 3.11 Ajustes y Administración
 
@@ -458,7 +464,7 @@ Funciones de service **sin uso en pantallas**: `adminService.usuario`, `adminSer
 | Hook | Para qué |
 |---|---|
 | `useCarga(traer)` | Estados cargando / refrescando / **actualizando** / error + `cargar` / `refrescar`. **Solo manda la última carga**: `traer(esVigente)` recibe una función y no escribe estado si otra carga la reemplazó (dos toques en las flechas del periodo); el error y el fin de carga de una carga vieja tampoco se pintan. `actualizando` se enciende si la recarga tarda más de 300 ms con datos viejos en pantalla: las pantallas del periodo los atenúan. Exporta `exigir(res)` (devuelve `object` o lanza con el `message` del backend), `errorDeCarga`, `mensajeDeError`, `MENSAJE_ERROR_POR_DEFECTO`. Patrón obligatorio para pantallas que cargan datos. |
-| `useAccionUnica(accion)` | Cerrojo síncrono (ref) contra el doble toque en "Guardar". Usado en MovementForm, ScheduledForm, CategoryForm. |
+| `useAccionUnica(accion)` | Cerrojo síncrono (ref) contra el doble toque en "Guardar". Usado en Anotar (guardar y borrar), ScheduledForm, CategoryForm. |
 | `useAhorros()` | Lista de ahorros (`kind SAVING` de `estado/periodo`) con saldo **en el alcance actual**. Fuera del proveedor devuelve `[]`. |
 | `useMisTarjetas()` (mismo archivo) | `deudaService.misTarjetas()`; para "Pagado con". |
 | `useMenu()` | Menú permitido por el servidor (`menuService.mio`); `puedeVer(ruta, respaldo)`. Si falla, cae al rol del token. No decide seguridad. |
@@ -481,8 +487,8 @@ Funciones de service **sin uso en pantallas**: `adminService.usuario`, `adminSer
 
 1. **Tamaño mínimo de fuente 14.** `theme/typography.ts`: `xs 14, sm 16, md 18, lg 22, xl 26, xxl 35, title 44`
    (monótona). La prueba `NadaSeEscribeMasPequeno` lee todos los `.tsx` de `screens/`, `components/` y `navigation/`,
-   busca `fontSize: <n>` y falla si `n < 14` (fichero:línea). Excepción única documentada:
-   `MovementFormScreen.tsx:statusDot`. También comprueba que las excepciones existen y que la escala empieza en 14.
+   busca `fontSize: <n>` y falla si `n < 14` (fichero:línea). Hoy no hay excepciones (la única,
+   `MovementFormScreen.tsx:statusDot`, se fue con ese formulario). También comprueba que las excepciones existen y que la escala empieza en 14.
    Cuando un texto no cabe: `numberOfLines`, `adjustsFontSizeToFit` o `formatCompacto`, nunca encoger.
 2. **Accesibilidad.** Todo `TouchableOpacity`/`Pressable` en `screens/`, `components/`, `navigation/` debe tener
    `accessibilityLabel` (o `accessible={false}` explícito si hereda el nombre). Lo exige `NadaInteractivoSinNombre`.
@@ -531,7 +537,8 @@ Funciones de service **sin uso en pantallas**: `adminService.usuario`, `adminSer
 | `src/__tests__/ArreglosQA.test.tsx` | ErrorBoundary por pantalla; **rutas legibles** (cada pantalla tiene su ruta, params inválidos, objetos fuera de la URL, `volverOInicio`); 401/403 cierran sesión como se describe; mensajes en español; contraseña segura. Si agregas una pantalla, agrégala a `RUTAS`. |
 | `screens/__tests__/InicioYDona.test.tsx` | Ubicación y orden en la dona, `<1%`, "Más" con > 16, **lo pagado con ahorro va en la porción pero no en el gasto del centro**, centro → Presupuesto, hoja de categoría, recuadros, Deudas que fallan no tumban Inicio. |
 | `screens/__tests__/LaAppAlEstiloMonefy.test.tsx` | Inicio (solo MIS pendientes), Por confirmar, "Por pagar" del recuadro = lista, liberar, Anotar (calculadora, ahorro, tarjeta a 12 cuotas, buscador, sin monto no anota), Presupuesto, Categoría, frase del cierre, **orden de Movimientos (más movido primero, vacías al final) y "Expandir todo"**, búsqueda sin tildes. |
-| `screens/__tests__/ArreglosQaUx.test.tsx` | Anotar: "Más" no pierde nada; cerrar con algo escrito pregunta; calendario; teclado físico; contraste; cómo se pagó; Movimientos pagado/por pagar; Inicio sigue al selector. |
+| `screens/__tests__/EditarEsLaMismaPantalla.test.tsx` | **Editar y el sub-gasto son Anotar**: las pantallas navegan a `Anotar`, el formulario clásico no existe; la edición precarga todo, guarda con el `id`, cambia categoría y tipo, no pierde la tarjeta de la pareja, quita el ahorro con 0, no toca las cuotas, borra con confirmación; el sub-gasto va con `parentMovementId`. |
+| `screens/__tests__/ArreglosQaUx.test.tsx` | Anotar: ya no hay "Más" ni formulario aparte; cerrar con algo escrito pregunta (y editar sin cambios no); calendario; teclado físico; contraste; cómo se pagó; Movimientos pagado/por pagar; Inicio sigue al selector. |
 | `screens/__tests__/AhorrosYDeudas.test.tsx`, `ArreglosQAPantallas.test.tsx` | Ahorros, Deudas, `validarTarjeta`, menú, Presupuesto, Ingresos suma = encabezado, Plan legible, Por confirmar, Entrar, Hogar, categorías sin duplicados. |
 
 No hay prueba de los **gestos** de Inicio ni de que la nota de Anotar siga visible por defecto (solo se busca por su
@@ -541,15 +548,15 @@ etiqueta): esas dos cosas hay que verificarlas a mano.
 
 ## 8. Cosas raras, duplicadas o muertas
 
-1. **Nombres que confunden**: `screens/movements/` (formulario) vs `screens/movimientos/` (lista). No son duplicados.
+1. **`screens/movements/` ya no existe**: el formulario clásico se retiró (dic. 2026). La lista es `screens/movimientos/`.
 2. **`CategoryDrillDown` (`screens/summary/`)** es resto de la pestaña "Resumen": solapa con `Movimientos?categoriaId=`,
    ignora el selector Hogar/persona, está tipado con un `SummaryStackParamList` inexistente y su `onConfirm` traga el
    error (`movementService.confirm(...).catch(() => null)`).
 3. **La ruta raíz se llama `MainTabs`** aunque ya no hay pestañas. `SettingsScreen` también se tipa con un
    `SettingsStackParamList` local viejo. (`@react-navigation/bottom-tabs`, `expo-linear-gradient` y `expo-symbols`
    se quitaron de `package.json` en la auditoría del 2026-12-05.)
-4. **Sub-gasto**: `MovementFormScreen` soporta `parentMovement` (y AppNavigator titula "Sub-gasto"), y **sí es
-   alcanzable**: en "Por confirmar", la hoja de un pago ofrece "Anotar un sub-gasto". No borrar ese soporte.
+4. **Sub-gasto**: `AnotarScreen` soporta `parentMovement` (cabecera "Sub-gasto"), y **sí es alcanzable**: en
+   "Por confirmar", la hoja de un pago ofrece "Anotar un sub-gasto". No borrar ese soporte.
 5. **`DonaDeCategorias` acepta `onAnterior/onSiguiente`** (deslizar para cambiar de periodo) pero Inicio no los pasa;
    además Inicio usa ese mismo gesto horizontal para Anotar gasto/ingreso.
 6. **PlanScreen** no usa `AlcanceContext` ni `Encabezado`: su periodo/mes es propio y no sigue el selector.
@@ -563,8 +570,8 @@ etiqueta): esas dos cosas hay que verificarlas a mano.
 10. **Funciones de service sin uso**: se quitaron en la auditoría del 2026-12-05.
 11. **`ExportImportScreen`** solo exporta (la importación se retiró) y llama `api` directo, sin service.
 12. **Dos sistemas de fechas cortas**: `formatDateShort` (`dd/mm`) y `deudas/fechas.ts`/`diaLargo` ("6 nov"); y el verde de ahorro
-    está definido dos veces: `VERDE_AHORRO` (Anotar, reutilizado en MovementForm) y `colorAhorro(isDark)` en AhorrosScreen (más oscuro en tema claro).
-13. **Las pantallas "de siempre"** (Programados, Ajustes, Categorías, Admin, Plan, DrillDown, MovementForm) usan cabecera
+    está definido dos veces: `VERDE_AHORRO` (Anotar) y `colorAhorro(isDark)` en AhorrosScreen (más oscuro en tema claro).
+13. **Las pantallas "de siempre"** (Programados, Ajustes, Categorías, Admin, Plan, DrillDown) usan cabecera
     nativa, `Card`/`Button` y otro estilo visual que las nuevas (`Encabezado`, hojas inferiores).
 14. `docker-compose.yml` de la raíz trae una IP de red local como valor por defecto de `API_URL`; `frontend/dist/` y
     `frontend/coverage/` están en disco (ignorados por git).

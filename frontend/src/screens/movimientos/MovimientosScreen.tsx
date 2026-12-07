@@ -174,7 +174,7 @@ const MovimientosScreen: React.FC<{ navigation: any; route?: any }> = ({ navigat
       .filter(Boolean).join(' · ');
     return (
       <TouchableOpacity key={m.id} style={[conCategoria ? styles.movFecha : styles.movimiento, { borderTopColor: colors.border }]}
-        onPress={() => navigation.navigate('MovementFormModal', { movement: m })}
+        onPress={() => navigation.navigate('Anotar', { movement: m })}
         accessibilityRole="button"
         accessibilityLabel={`${nota || categoria}, ${conCategoria && nota ? `${categoria}, ` : ''}${detalle}, ${formatCurrency(m.amount)}. Editar`}>
         {conCategoria && <CirculoCategoria icono={g?.icono || m.categoryIcon} color={g?.color || m.categoryColor || PALETA[0]} tamano={34} />}

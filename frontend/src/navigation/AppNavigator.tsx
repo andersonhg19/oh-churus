@@ -17,6 +17,13 @@ import { linking, irAlInicio } from './linking';
 import LoginScreen from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
 
+// La cuenta (tiendas): legales, recuperar la clave, confirmar el correo, mis datos
+import LegalScreen from '../screens/cuenta/LegalScreen';
+import OlvideClaveScreen from '../screens/cuenta/OlvideClaveScreen';
+import RestablecerScreen from '../screens/cuenta/RestablecerScreen';
+import VerificarCorreoScreen from '../screens/cuenta/VerificarCorreoScreen';
+import MiCuentaScreen from '../screens/cuenta/MiCuentaScreen';
+
 // Lo nuevo (ola 6): la app al estilo Monefy
 import InicioScreen from '../screens/inicio/InicioScreen';
 import AnotarScreen from '../screens/anotar/AnotarScreen';
@@ -86,6 +93,12 @@ const AuthNavigator = () => {
     <AuthStack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
       <AuthStack.Screen name="Login" component={pantalla(LoginScreen)} />
       <AuthStack.Screen name="Register" component={pantalla(RegisterScreen)} />
+      <AuthStack.Screen name="OlvideClave" component={pantalla(OlvideClaveScreen)} />
+      <AuthStack.Screen name="Restablecer" component={pantalla(RestablecerScreen)} />
+      {/* Legal y VerificarCorreo existen con y sin sesion, con el mismo nombre
+          y la misma ruta: el enlace del correo funciona en los dos casos. */}
+      <AuthStack.Screen name="VerificarCorreo" component={pantalla(VerificarCorreoScreen)} />
+      <AuthStack.Screen name="Legal" component={pantalla(LegalScreen)} />
     </AuthStack.Navigator>
   );
 };
@@ -128,6 +141,7 @@ const FinanzasNavigator = () => {
         <Finanzas.Screen name="PeriodConfig" component={pantalla(PeriodConfigScreen)} options={{ title: 'Día de corte' }} />
         <Finanzas.Screen name="CurrencyConfig" component={pantalla(CurrencyConfigScreen)} options={{ title: 'Moneda y decimales' }} />
         <Finanzas.Screen name="Household" component={pantalla(HouseholdScreen)} options={{ title: 'Hogar' }} />
+        <Finanzas.Screen name="MiCuenta" component={pantalla(MiCuentaScreen)} options={{ title: 'Mi cuenta y privacidad' }} />
         <Finanzas.Screen name="CategoriesList" component={pantalla(CategoriesScreen)} options={{ title: 'Categorías' }} />
         <Finanzas.Screen name="CategoryForm" component={pantalla(CategoryFormScreen)} options={{ title: 'Categoría' }} />
         <Finanzas.Screen name="AdminUsers" component={pantalla(AdminUsersScreen)} options={{ title: 'Usuarios' }} />
@@ -225,6 +239,7 @@ const TITULOS: Record<string, string> = {
   Inicio: 'Inicio', Presupuesto: 'Presupuesto', Categoria: 'Categoría', Cierre: 'Cierre de cada mes',
   PorConfirmar: 'Por confirmar', Ingresos: 'Ingresos', Movimientos: 'Movimientos', Ahorros: 'Ahorros',
   Deudas: 'Deudas', Anotar: 'Anotar', Login: 'Entrar', Register: 'Registro',
+  OlvideClave: 'Recuperar la contraseña', Restablecer: 'Contraseña nueva', VerificarCorreo: 'Confirmar el correo', Legal: 'Legal',
 };
 const nombreLegible = (nombre?: string) => (nombre && TITULOS[nombre]) || 'Oh Churus';
 
@@ -261,6 +276,9 @@ const AppNavigator: React.FC = () => {
           <RootStack.Navigator screenOptions={{ headerShown: false }}>
             <RootStack.Screen name="MainTabs" component={ModuleDrawer} />
             <RootStack.Screen name="Anotar" component={pantalla(AnotarScreen)} options={{ presentation: 'fullScreenModal' }} />
+            <RootStack.Screen name="Legal" component={pantalla(LegalScreen)}
+              options={({ route }: any) => ({ headerShown: true, title: route.params?.doc === 'terminos' ? 'Términos y condiciones' : 'Política de privacidad', headerStyle: { backgroundColor: colors.surface }, headerTintColor: colors.text, headerShadowVisible: false })} />
+            <RootStack.Screen name="VerificarCorreo" component={pantalla(VerificarCorreoScreen)} />
           </RootStack.Navigator>
         </AlcanceProvider>
       ) : (

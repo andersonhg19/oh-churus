@@ -133,6 +133,16 @@ export interface RegisterRequest {
   name: string;
   email: string;
   password: string;
+  /** Autorizacion del tratamiento de datos (Ley 1581): sin ella no hay cuenta. */
+  aceptaPrivacidad: boolean;
+}
+
+/** Lo que deja hacer la instalacion (POST /auth/capacidades, sin sesion). */
+export interface Capacidades {
+  registroAbierto: boolean;
+  correoDisponible: boolean;
+  borrarCuentaHabilitado: boolean;
+  versionPrivacidad: string;
 }
 
 // ---- User ----
@@ -150,6 +160,8 @@ export interface ResultUserDTO {
   email: string;
   budgetStartDay?: number;
   active?: boolean;
+  /** ¿Verifico su correo? (lo dice auth-service). */
+  emailVerified?: boolean;
 }
 
 export interface UserFilter {

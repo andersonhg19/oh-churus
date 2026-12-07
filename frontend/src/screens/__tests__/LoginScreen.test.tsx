@@ -9,6 +9,7 @@ jest.mock('../../services/authService', () => ({
   authService: {
     login: jest.fn().mockResolvedValue({ correct: true, object: { token: 't', userId: '1', name: 'N', email: 'e' } }),
     register: jest.fn(),
+    capacidades: jest.fn().mockResolvedValue({ correct: true, object: { registroAbierto: true, correoDisponible: true, borrarCuentaHabilitado: false, versionPrivacidad: '1.0' } }),
   },
 }));
 
@@ -55,12 +56,12 @@ describe('LoginScreen', () => {
     });
   });
 
-  it('navigates to register screen', () => {
-    const { getByText } = render(
+  it('navigates to register screen', async () => {
+    const { findByText } = render(
       <LoginScreen navigation={mockNavigation} route={mockRoute} />,
       { wrapper: Wrapper },
     );
-    fireEvent.press(getByText('Regístrate'));
+    fireEvent.press(await findByText('Regístrate'));
     expect(mockNavigation.navigate).toHaveBeenCalledWith('Register');
   });
 
@@ -89,5 +90,35 @@ describe('LoginScreen', () => {
     fireEvent.changeText(clave, 'Clave1234');
     fireEvent(clave, 'submitEditing');
     await waitFor(() => expect(authService.login).toHaveBeenCalled());
+  });
+
+  /* Tiendas: la misma app sirve a la instalacion de la familia (registro
+     cerrado, sin correo) y a la publica. Solo se ofrece lo que funciona. */
+  describe('lo que ofrece depende de la instalación', () => {
+    const { authService } = require('../../services/authService');
+
+    it('con registro cerrado y sin correo no ofrece registrarse ni recuperar la clave', async () => {
+      authService.capacidades.mockResolvedValueOnce({ correct: true, object: { registroAbierto: false, correoDisponible: false, borrarCuentaHabilitado: false, versionPrivacidad: '1.0' } });
+      const { queryByText, getByText } = render(<LoginScreen navigation={mockNavigation} route={mockRoute} />, { wrapper: Wrapper });
+      await waitFor(() => expect(authService.capacidades).toHaveBeenCalled());
+      expect(queryByText('Regístrate')).toBeNull();
+      expect(queryByText('¿Olvidaste tu contraseña?')).toBeNull();
+      expect(getByText('Política de privacidad')).toBeTruthy();
+    });
+
+    it('si el servidor no contesta, asume lo más cerrado', async () => {
+      authService.capacidades.mockRejectedValueOnce(new Error('sin red'));
+      const { queryByText } = render(<LoginScreen navigation={mockNavigation} route={mockRoute} />, { wrapper: Wrapper });
+      await waitFor(() => expect(authService.capacidades).toHaveBeenCalled());
+      expect(queryByText('Regístrate')).toBeNull();
+    });
+
+    it('con correo, "¿Olvidaste tu contraseña?" lleva a recuperarla; y la política se puede leer sin cuenta', async () => {
+      const { findByText, getByText } = render(<LoginScreen navigation={mockNavigation} route={mockRoute} />, { wrapper: Wrapper });
+      fireEvent.press(await findByText('¿Olvidaste tu contraseña?'));
+      expect(mockNavigation.navigate).toHaveBeenCalledWith('OlvideClave');
+      fireEvent.press(getByText('Política de privacidad'));
+      expect(mockNavigation.navigate).toHaveBeenCalledWith('Legal', { doc: 'privacidad' });
+    });
   });
 });

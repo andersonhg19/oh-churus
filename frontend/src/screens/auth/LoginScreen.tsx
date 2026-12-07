@@ -9,11 +9,14 @@ import Button from '../../components/atoms/Button';
 import { spacing } from '../../theme';
 import { validateEmail, validatePassword } from '../../utils/validators';
 import { mensajeDelServidor } from '../../utils/mensajes';
+import { useCapacidades } from '../../hooks/useCapacidades';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 type AuthStackParamList = {
   Login: undefined;
   Register: undefined;
+  OlvideClave: undefined;
+  Legal: { doc: 'privacidad' | 'terminos' };
 };
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
@@ -22,6 +25,9 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const { colors } = useTheme();
   const { showToast } = useToast();
   const { login, avisoDeSesion, limpiarAvisoDeSesion } = useAuth();
+  /* Registrarse y recuperar la clave solo se ofrecen si esta instalacion los
+     tiene (la de la familia: registro cerrado y sin correo saliente). */
+  const { registroAbierto, correoDisponible } = useCapacidades();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -117,8 +123,20 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
           />
         </View>
 
+        {correoDisponible && (
+          <TouchableOpacity
+            onPress={() => navigation.navigate('OlvideClave')}
+            style={[styles.linkContainer, styles.olvide]}
+            accessibilityRole="link"
+            accessibilityLabel="¿Olvidaste tu contraseña?"
+          >
+            <AppText variant="body" color={colors.primary}>¿Olvidaste tu contraseña?</AppText>
+          </TouchableOpacity>
+        )}
+
         {/* El enlace son dos textos: "No tienes cuenta?" y "Registrate".
             Sueltos se oyen como una pregunta sin respuesta. */}
+        {registroAbierto && (
         <TouchableOpacity
           onPress={() => navigation.navigate('Register')}
           style={styles.linkContainer}
@@ -132,6 +150,18 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
             Regístrate
           </AppText>
         </TouchableOpacity>
+        )}
+
+        <View style={styles.legales}>
+          <TouchableOpacity onPress={() => navigation.navigate('Legal', { doc: 'privacidad' })}
+            accessibilityRole="link" accessibilityLabel="Política de privacidad" style={styles.legal}>
+            <AppText variant="caption" color={colors.textSecondary}>Política de privacidad</AppText>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('Legal', { doc: 'terminos' })}
+            accessibilityRole="link" accessibilityLabel="Términos y condiciones" style={styles.legal}>
+            <AppText variant="caption" color={colors.textSecondary}>Términos y condiciones</AppText>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -174,7 +204,12 @@ const styles = StyleSheet.create({
   linkContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
+    minHeight: 44,
+    alignItems: 'center',
   },
+  olvide: { marginBottom: spacing.sm },
+  legales: { flexDirection: 'row', justifyContent: 'center', gap: spacing.lg, marginTop: spacing.xl },
+  legal: { minHeight: 44, justifyContent: 'center' },
 });
 
 export default LoginScreen;

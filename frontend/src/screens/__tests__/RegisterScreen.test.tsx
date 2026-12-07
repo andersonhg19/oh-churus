@@ -78,4 +78,42 @@ describe('RegisterScreen', () => {
     );
     expect(getByText('Crea tu cuenta y empieza a organizar tu vida')).toBeTruthy();
   });
+
+  /* Ley 1581: la autorizacion es expresa y previa. Sin la casilla no se crea
+     la cuenta, y lo que se manda al servidor lleva la autorizacion. */
+  describe('autorización de datos', () => {
+    const { authService } = require('../../services/authService');
+    const llenar = (q: any) => {
+      fireEvent.changeText(q.getByPlaceholderText('Tu nombre'), 'Ana');
+      fireEvent.changeText(q.getByPlaceholderText('tu@correo.com'), 'ana@correo.com');
+      fireEvent.changeText(q.getByPlaceholderText('Mínimo 8, con letras y números'), 'ClaveSegura1');
+    };
+
+    it('sin marcar la casilla no se crea la cuenta', async () => {
+      const q = render(<RegisterScreen navigation={mockNavigation} route={mockRoute} />, { wrapper: Wrapper });
+      llenar(q);
+      fireEvent.press(q.getByText('Crear cuenta'));
+      await waitFor(() => expect(q.getByText('Para crear la cuenta debes aceptar la política de privacidad')).toBeTruthy());
+      expect(authService.register).not.toHaveBeenCalled();
+    });
+
+    it('marcada, el registro lleva la autorización', async () => {
+      const q = render(<RegisterScreen navigation={mockNavigation} route={mockRoute} />, { wrapper: Wrapper });
+      llenar(q);
+      const casilla = q.getByRole('checkbox');
+      expect(casilla.props.accessibilityState).toEqual({ checked: false });
+      fireEvent.press(casilla);
+      fireEvent.press(q.getByText('Crear cuenta'));
+      await waitFor(() => expect(authService.register).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'ana@correo.com', aceptaPrivacidad: true })));
+    });
+
+    it('la política y los términos se pueden leer antes de aceptar', () => {
+      const q = render(<RegisterScreen navigation={mockNavigation} route={mockRoute} />, { wrapper: Wrapper });
+      fireEvent.press(q.getByText('Política de privacidad'));
+      expect(mockNavigation.navigate).toHaveBeenCalledWith('Legal', { doc: 'privacidad' });
+      fireEvent.press(q.getByText('Términos'));
+      expect(mockNavigation.navigate).toHaveBeenCalledWith('Legal', { doc: 'terminos' });
+    });
+  });
 });

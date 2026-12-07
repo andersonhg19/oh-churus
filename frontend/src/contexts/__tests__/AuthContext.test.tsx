@@ -23,7 +23,7 @@ const TestComponent: React.FC = () => {
       <Text testID="userName">{user?.name || 'none'}</Text>
       <Text testID="budgetDay">{String(user?.budgetStartDay || 'none')}</Text>
       <TouchableOpacity testID="loginBtn" onPress={() => login('a@b.com', 'pass')} />
-      <TouchableOpacity testID="registerBtn" onPress={() => register('Name', 'a@b.com', 'pass')} />
+      <TouchableOpacity testID="registerBtn" onPress={() => register('Name', 'a@b.com', 'pass', true)} />
       <TouchableOpacity testID="logoutBtn" onPress={() => logout()} />
       <TouchableOpacity testID="updateBtn" onPress={() => updateUser({ budgetStartDay: 15 })} />
     </>

@@ -76,13 +76,14 @@ Google y Apple prueban la app con una cuenta que les das. Debe tener datos de ej
 
 | Perfil | Para qué |
 |---|---|
-| `development` | Desarrollo con cliente de desarrollo |
+| `development` | Desarrollo con cliente de desarrollo (antes: `npx expo install expo-dev-client`; hoy no está instalado) |
 | `preview` | APK interno para probar en teléfonos reales |
 | `production` | Builds de tienda (`.aab` / `.ipa`), con `autoIncrement` de versión |
 
 - [ ] Cambiar el marcador `https://api.example.com` de `EXPO_PUBLIC_API_URL` en cada perfil de `eas.json` por la URL de la API pública.
 - [ ] Versión visible en `app.json` (`version`). `android.versionCode` e `ios.buildNumber` los maneja EAS con `appVersionSource: remote`.
 - [ ] Confirmar que no hay permisos especiales de Android: los que no se usan están bloqueados en la configuración.
+- [ ] **Íconos (provisionales)**: los de `frontend/assets/` son los actuales de la PWA, no un diseño para tiendas. Reemplazar `icon.png` (1024 x 1024, sin transparencia: Apple la rechaza), los tres `android-icon-*.png` del ícono adaptable y `splash-icon.png`. Google Play pide además un ícono de 512 x 512 y un gráfico de funciones de 1024 x 500 en la ficha.
 - [ ] Builds:
   - `eas build --platform android --profile production` (genera el `.aab`)
   - `eas build --platform ios --profile production`

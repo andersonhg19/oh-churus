@@ -116,7 +116,7 @@ Aplicamos medidas técnicas y administrativas razonables para proteger tus datos
 - Comunicación cifrada entre la aplicación y el servidor (HTTPS).
 - Contraseñas guardadas solo como resumen cifrado (BCrypt).
 - Sesiones con token firmado y con vencimiento.
-- Separación de los datos de cada hogar en la base de datos.
+- Controles de acceso en el servidor que impiden ver los datos de otras personas o de otros hogares.
 - Límite de intentos de inicio de sesión.
 - Registro de auditoría de inicios de sesión y cambios administrativos.
 
@@ -127,7 +127,7 @@ Ningún sistema es completamente infalible. Si ocurre un incidente de seguridad 
 - Los datos de tu cuenta y los datos financieros que anotas se conservan mientras tengas la cuenta activa.
 - El registro de auditoría se conserva por un tiempo limitado, que por defecto es de 365 días, y luego se elimina.
 - Cuando borras tu cuenta, tus datos se eliminan según lo descrito en la sección 13.
-- Las copias de respaldo del servidor se sobrescriben periódicamente; los datos borrados pueden permanecer en ellas por un tiempo limitado hasta su rotación, sin usarse para ninguna otra finalidad.
+- Las copias de respaldo del servidor se sobrescriben periódicamente; los datos borrados pueden permanecer en ellas hasta [PERIODO DE ROTACIÓN DE RESPALDOS], sin usarse para ninguna otra finalidad.
 
 ## 12. Tus derechos
 

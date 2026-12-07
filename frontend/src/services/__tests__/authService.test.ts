@@ -22,8 +22,8 @@ describe('authService', () => {
   it('register posts to correct endpoint', async () => {
     const mockResponse = { data: { correct: true, object: { token: 't' } } };
     mockPost.mockResolvedValueOnce(mockResponse);
-    const result = await authService.register({ name: 'N', email: 'e@e.com', password: 'p' });
-    expect(mockPost).toHaveBeenCalledWith('/AUTH-SERVICE/oh-churus/v1/auth/register', { name: 'N', email: 'e@e.com', password: 'p' });
+    const result = await authService.register({ name: 'N', email: 'e@e.com', password: 'p', aceptaPrivacidad: true });
+    expect(mockPost).toHaveBeenCalledWith('/AUTH-SERVICE/oh-churus/v1/auth/register', { name: 'N', email: 'e@e.com', password: 'p', aceptaPrivacidad: true });
     expect(result).toEqual(mockResponse.data);
   });
 

@@ -82,6 +82,19 @@
         ],
         "type" : "object"
       },
+      "BorrarMisDatosDTO" : {
+        "properties" : {
+          "confirmacion" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "confirmacion"
+        ],
+        "type" : "object"
+      },
       "CardPayDTO" : {
         "properties" : {
           "amount" : {
@@ -295,6 +308,18 @@
         ],
         "type" : "object"
       },
+      "HogarDTO" : {
+        "properties" : {
+          "householdId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "householdId"
+        ],
+        "type" : "object"
+      },
       "HogarPorUsuarioDTO" : {
         "properties" : {
           "userId" : {
@@ -320,6 +345,20 @@
           "email",
           "householdId"
         ],
+        "type" : "object"
+      },
+      "InvitacionRespuestaDTO" : {
+        "properties" : {
+          "code" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "invitationId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
         "type" : "object"
       },
       "MaterializeOccurrencesDTO" : {
@@ -701,6 +740,36 @@
   },
   "openapi" : "3.0.1",
   "paths" : {
+    "/v1/account/erase" : {
+      "post" : {
+        "operationId" : "borrarMisDatos",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BorrarMisDatosDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "account-controller"
+        ]
+      }
+    },
     "/v1/budget-allocation/copy-previous" : {
       "post" : {
         "operationId" : "copyPrevious",
@@ -1372,6 +1441,116 @@
           },
           "required" : true
         },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "household-controller"
+        ]
+      }
+    },
+    "/v1/household/invitations/accept" : {
+      "post" : {
+        "operationId" : "aceptar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InvitacionRespuestaDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "household-controller"
+        ]
+      }
+    },
+    "/v1/household/invitations/code" : {
+      "post" : {
+        "operationId" : "crearCodigo",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HogarDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "household-controller"
+        ]
+      }
+    },
+    "/v1/household/invitations/decline" : {
+      "post" : {
+        "operationId" : "rechazar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InvitacionRespuestaDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "household-controller"
+        ]
+      }
+    },
+    "/v1/household/invitations/mine" : {
+      "post" : {
+        "operationId" : "misInvitaciones",
         "responses" : {
           "200" : {
             "content" : {

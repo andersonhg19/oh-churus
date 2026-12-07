@@ -11,7 +11,7 @@ import EmptyState from '../../components/molecules/EmptyState';
 import EstadoError from '../../components/molecules/EstadoError';
 import Spinner from '../../components/atoms/Spinner';
 import { spacing } from '../../theme';
-import { householdService, HouseholdInfo } from '../../services/householdService';
+import { householdService, HouseholdInfo, InvitacionAlHogar } from '../../services/householdService';
 import { authService } from '../../services/authService';
 import { confirmarAccion } from '../../utils/confirmar';
 import { useCarga, exigir } from '../../hooks/useCarga';
@@ -36,11 +36,30 @@ const HouseholdScreen: React.FC = () => {
   const [saliendoDe, setSaliendoDe] = useState<HouseholdInfo | null>(null);
   const [saliendo, setSaliendo] = useState(false);
   const alcance = useAlcanceOpcional();
+  /* Invitar con aceptacion: nadie entra a un hogar sin decir que si. El dueno
+     invita por correo o genera un codigo; quien no tiene hogar ve lo que le
+     llego y acepta o rechaza, o pega el codigo. */
+  const [invitaciones, setInvitaciones] = useState<InvitacionAlHogar[]>([]);
+  const [codigos, setCodigos] = useState<{ [householdId: number]: { code: string; expiresAt: string } }>({});
+  const [codigoParaUnirme, setCodigoParaUnirme] = useState('');
+  const [uniendome, setUniendome] = useState(false);
 
   const traerHogares = useCallback(async () => {
     if (!user) return;
     const hList = exigir(await householdService.getByUser(user.userId)) || [];
     setHouseholds(hList);
+    if (hList.length === 0) {
+      /* Lo que me llego por correo. Si falla, la pantalla sigue: siempre queda
+         pegar el codigo. */
+      try {
+        const inv = await householdService.misInvitaciones();
+        setInvitaciones(inv.correct && inv.object ? inv.object : []);
+      } catch {
+        setInvitaciones([]);
+      }
+    } else {
+      setInvitaciones([]);
+    }
 
     const allUserIds = new Set<number>();
     hList.forEach(h => h.members.forEach(m => allUserIds.add(m.userId)));
@@ -104,7 +123,9 @@ const HouseholdScreen: React.FC = () => {
     try {
       const res = await householdService.inviteByEmail(householdId, email);
       if (res.correct) {
-        showToast('success', 'Miembro agregado', email);
+        /* La persona no entra todavia: le queda una invitacion por aceptar.
+           El mensaje es el mismo exista o no esa cuenta. */
+        showToast('success', 'Invitación enviada', 'Cuando la acepte, aparecerá aquí.');
         setNewMemberEmails(prev => ({ ...prev, [householdId]: '' }));
         refrescar();
       } else {
@@ -115,6 +136,42 @@ const HouseholdScreen: React.FC = () => {
          ("Revisa el correo; si ya esta en un nucleo familiar..."): se muestra
          tal cual en vez del generico de axios. */
       showToast('error', 'No se pudo invitar', mensajeDelServidor(err, 'No se pudo agregar a esa persona'));
+    }
+  };
+
+  const generarCodigo = async (householdId: number) => {
+    try {
+      const res = await householdService.crearCodigo(householdId);
+      if (res.correct && res.object) setCodigos(prev => ({ ...prev, [householdId]: res.object! }));
+      else showToast('error', 'No se pudo generar', res.message);
+    } catch (err: any) {
+      showToast('error', 'No se pudo generar', mensajeDelServidor(err, 'Inténtalo de nuevo'));
+    }
+  };
+
+  const responder = async (inv: InvitacionAlHogar | null, acepto: boolean) => {
+    if (uniendome) return;
+    if (!inv && !codigoParaUnirme.trim()) {
+      showToast('warning', 'Código requerido', 'Pega el código que te compartieron');
+      return;
+    }
+    setUniendome(true);
+    try {
+      const res = acepto
+        ? await householdService.aceptarInvitacion(inv ? { invitationId: inv.invitationId } : { code: codigoParaUnirme.trim() })
+        : await householdService.rechazarInvitacion(inv!.invitationId);
+      if (res.correct) {
+        showToast('success', acepto ? 'Ya eres parte del hogar' : 'Invitación rechazada', inv?.householdName);
+        setCodigoParaUnirme('');
+        if (acepto) alcance?.recargarMiembros();
+        refrescar();
+      } else {
+        showToast('error', 'No se pudo', res.message);
+      }
+    } catch (err: any) {
+      showToast('error', 'No se pudo', mensajeDelServidor(err, 'Revisa el código e inténtalo de nuevo'));
+    } finally {
+      setUniendome(false);
     }
   };
 
@@ -255,12 +312,61 @@ const HouseholdScreen: React.FC = () => {
                   size="small"
                   style={styles.addBtn}
                 />
+                <AppText variant="caption" color={colors.textMuted} style={styles.addBtn}>
+                  La persona tiene que aceptar desde su app. También puedes compartirle un código:
+                </AppText>
+                {codigos[h.householdId] ? (
+                  <View style={[styles.codigo, { borderColor: colors.primary }]} accessible
+                    accessibilityLabel={`Código para unirse: ${codigos[h.householdId].code.split('').join(' ')}. Sirve una vez y vence en 7 días.`}>
+                    <AppText variant="title" color={colors.primary}>{codigos[h.householdId].code}</AppText>
+                    <AppText variant="caption" color={colors.textSecondary}>Sirve una vez y vence en 7 días</AppText>
+                  </View>
+                ) : null}
+                <Button
+                  title={codigos[h.householdId] ? 'Generar otro código' : 'Generar un código'}
+                  accessibilityLabel={`Generar un código para unirse a ${h.name}`}
+                  variant="outline"
+                  onPress={() => generarCodigo(h.householdId)}
+                  size="small"
+                  style={styles.addBtn}
+                />
               </View>
             )}
           </Card>
         ))
       ) : (
         <EmptyState title="Sin hogar" message="Crea uno para compartir categorías y presupuesto" icon="🏠" />
+      )}
+
+      {households.length === 0 && invitaciones.map(inv => (
+        <Card key={inv.invitationId} style={styles.section}>
+          <AppText variant="subtitle">Te invitaron a {inv.householdName}</AppText>
+          {!!inv.invitedBy && (
+            <AppText variant="caption" color={colors.textSecondary}>De parte de {inv.invitedBy}</AppText>
+          )}
+          <AppText variant="body" color={colors.textSecondary} style={styles.memberCount}>
+            Si aceptas, compartirán las categorías y el presupuesto del hogar. Lo tuyo personal sigue siendo solo tuyo.
+          </AppText>
+          <Button title="Aceptar" accessibilityLabel={`Aceptar la invitación a ${inv.householdName}`}
+            onPress={() => responder(inv, true)} loading={uniendome} />
+          <Button title="Rechazar" accessibilityLabel={`Rechazar la invitación a ${inv.householdName}`}
+            variant="outline" onPress={() => responder(inv, false)} style={styles.addBtn} />
+        </Card>
+      ))}
+
+      {households.length === 0 && (
+        <Card style={styles.section}>
+          <AppText variant="label" style={styles.sectionTitle}>Unirme con un código</AppText>
+          <Input
+            label="Código del hogar"
+            value={codigoParaUnirme}
+            onChangeText={setCodigoParaUnirme}
+            placeholder="Ej: ABCD-2345"
+            autoCapitalize="characters"
+          />
+          <Button title="Unirme" accessibilityLabel="Unirme al hogar con el código" onPress={() => responder(null, true)}
+            loading={uniendome} style={styles.createBtn} />
+        </Card>
       )}
 
       {/* Crear otro hogar solo tiene sentido si no se esta en ninguno: antes
@@ -313,6 +419,7 @@ const styles = StyleSheet.create({
   addMemberRow: { marginTop: spacing.sm },
   addBtn: { marginTop: spacing.xs },
   createBtn: { marginTop: spacing.sm },
+  codigo: { borderWidth: 1, borderRadius: 12, padding: spacing.md, alignItems: 'center', marginTop: spacing.xs },
   fondo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: spacing.lg },
   hoja: { borderRadius: 16, padding: spacing.lg, gap: spacing.sm },
 });

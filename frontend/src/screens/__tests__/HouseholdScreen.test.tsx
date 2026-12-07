@@ -16,6 +16,8 @@ jest.mock('../../services/householdService', () => ({
   householdService: {
     getByUser: jest.fn(), create: jest.fn(),
     inviteByEmail: jest.fn(), removeMember: jest.fn(),
+    crearCodigo: jest.fn(), misInvitaciones: jest.fn().mockResolvedValue({ correct: true, object: [] }),
+    aceptarInvitacion: jest.fn(), rechazarInvitacion: jest.fn(),
   },
 }));
 jest.mock('../../services/authService', () => ({
@@ -159,5 +161,60 @@ describe('HouseholdScreen', () => {
 
     await waitFor(() => expect(getByText('Sin hogar')).toBeTruthy());
     expect(queryByText('Reintentar')).toBeNull();
+  });
+
+  /* Nadie entra a un hogar sin aceptar: invitar deja una invitacion
+     pendiente, y quien no tiene hogar la acepta o pega un codigo. */
+  describe('invitar con aceptación', () => {
+    it('invitar por correo no mete a nadie: avisa que queda por aceptar', async () => {
+      (householdService.getByUser as jest.Mock).mockResolvedValue(hogarConDosMiembros);
+      (householdService.inviteByEmail as jest.Mock).mockResolvedValue({ correct: true });
+      const { getByText, getByPlaceholderText } = render(<HouseholdScreen />, { wrapper: Wrapper });
+      await waitFor(() => expect(getByText(/Familia/)).toBeTruthy());
+      fireEvent.changeText(getByPlaceholderText('Ej: pareja@correo.com'), 'pareja@correo.com');
+      fireEvent.press(getByText('Invitar'));
+      await waitFor(() => expect((globalThis as any).__mockShowToast)
+        .toHaveBeenCalledWith('success', 'Invitación enviada', 'Cuando la acepte, aparecerá aquí.'));
+    });
+
+    it('el dueño genera un código y lo ve en pantalla', async () => {
+      (householdService.getByUser as jest.Mock).mockResolvedValue(hogarConDosMiembros);
+      (householdService.crearCodigo as jest.Mock).mockResolvedValue({ correct: true, object: { code: 'ABCD-2345', expiresAt: '2026-12-14T10:00:00' } });
+      const { getByText, findByText } = render(<HouseholdScreen />, { wrapper: Wrapper });
+      await waitFor(() => expect(getByText(/Familia/)).toBeTruthy());
+      fireEvent.press(getByText('Generar un código'));
+      expect(await findByText('ABCD-2345')).toBeTruthy();
+      expect(householdService.crearCodigo).toHaveBeenCalledWith(100);
+    });
+
+    it('sin hogar, ve la invitación que le llegó y la acepta', async () => {
+      (householdService.misInvitaciones as jest.Mock).mockResolvedValueOnce({ correct: true, object: [
+        { invitationId: 7, householdId: 100, householdName: 'Familia', invitedBy: 'Bruno', expiresAt: '2026-12-14T10:00:00' },
+      ] });
+      (householdService.aceptarInvitacion as jest.Mock).mockResolvedValue({ correct: true, object: { householdId: 100 } });
+      const { findByText, getByText } = render(<HouseholdScreen />, { wrapper: Wrapper });
+      expect(await findByText('Te invitaron a Familia')).toBeTruthy();
+      fireEvent.press(getByText('Aceptar'));
+      await waitFor(() => expect(householdService.aceptarInvitacion).toHaveBeenCalledWith({ invitationId: 7 }));
+    });
+
+    it('sin hogar, puede rechazarla', async () => {
+      (householdService.misInvitaciones as jest.Mock).mockResolvedValueOnce({ correct: true, object: [
+        { invitationId: 7, householdId: 100, householdName: 'Familia', expiresAt: '2026-12-14T10:00:00' },
+      ] });
+      (householdService.rechazarInvitacion as jest.Mock).mockResolvedValue({ correct: true });
+      const { findByText } = render(<HouseholdScreen />, { wrapper: Wrapper });
+      fireEvent.press(await findByText('Rechazar'));
+      await waitFor(() => expect(householdService.rechazarInvitacion).toHaveBeenCalledWith(7));
+      expect(householdService.aceptarInvitacion).not.toHaveBeenCalled();
+    });
+
+    it('sin hogar, se une pegando el código', async () => {
+      (householdService.aceptarInvitacion as jest.Mock).mockResolvedValue({ correct: true, object: { householdId: 100 } });
+      const { findByPlaceholderText, getByText } = render(<HouseholdScreen />, { wrapper: Wrapper });
+      fireEvent.changeText(await findByPlaceholderText('Ej: ABCD-2345'), ' abcd-2345 ');
+      fireEvent.press(getByText('Unirme'));
+      await waitFor(() => expect(householdService.aceptarInvitacion).toHaveBeenCalledWith({ code: 'abcd-2345' }));
+    });
   });
 });

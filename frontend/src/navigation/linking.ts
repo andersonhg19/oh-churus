@@ -25,6 +25,10 @@ export const RUTAS: LinkingOptions<any>['config'] = {
   screens: {
     Login: 'entrar',
     Register: 'registro',
+    OlvideClave: 'olvide-mi-clave',
+    Restablecer: 'restablecer',
+    VerificarCorreo: 'verificar-correo',
+    Legal: 'legal/:doc',
     MainTabs: {
       screens: {
         FinanceModule: {
@@ -50,6 +54,7 @@ export const RUTAS: LinkingOptions<any>['config'] = {
             PeriodConfig: 'ajustes/dia-de-corte',
             CurrencyConfig: 'ajustes/moneda',
             Household: 'ajustes/hogar',
+            MiCuenta: 'ajustes/mi-cuenta',
             CategoriesList: 'ajustes/categorias',
             CategoryForm: 'ajustes/categorias/formulario',
             AdminUsers: 'ajustes/admin/usuarios',

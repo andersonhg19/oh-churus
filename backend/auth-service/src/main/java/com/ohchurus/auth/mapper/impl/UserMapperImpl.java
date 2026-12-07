@@ -13,6 +13,10 @@ public class UserMapperImpl implements UserMapper {
 
     public UserMapperImpl(ModelMapper modelMapper) {
         this.modelMapper = modelMapper;
+        /* emailVerified (si/no) no se copia de emailVerifiedAt (una fecha): ModelMapper
+           los empareja por el nombre y falla al convertir. Se calcula abajo. */
+        var mapa = modelMapper.typeMap(User.class, ResultUserDTO.class);
+        if (mapa != null) mapa.addMappings(m -> m.skip(ResultUserDTO::setEmailVerified));
     }
 
     @Override

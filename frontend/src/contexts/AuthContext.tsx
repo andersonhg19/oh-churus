@@ -36,7 +36,8 @@ interface AuthContextType {
   /** Solo para decidir que se muestra. La puerta la cierra el backend. */
   esAdmin: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  /** aceptaPrivacidad: la casilla de la politica (Ley 1581); el servidor la exige. */
+  register: (name: string, email: string, password: string, aceptaPrivacidad: boolean) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (updates: Partial<UserInfo>) => Promise<void>;
   /**
@@ -204,8 +205,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setUser(userInfo);
   }, []);
 
-  const register = useCallback(async (name: string, email: string, password: string) => {
-    const result = await authService.register({ name, email, password });
+  const register = useCallback(async (name: string, email: string, password: string, aceptaPrivacidad: boolean) => {
+    const result = await authService.register({ name, email, password, aceptaPrivacidad });
     if (!result.correct) {
       throw new Error(result.message);
     }

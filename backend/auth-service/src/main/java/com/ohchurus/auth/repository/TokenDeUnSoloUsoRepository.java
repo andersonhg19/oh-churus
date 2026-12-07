@@ -20,14 +20,14 @@ public interface TokenDeUnSoloUsoRepository extends JpaRepository<TokenDeUnSoloU
             Long userId, TokenDeUnSoloUso.Proposito purpose);
 
     /** Usar uno invalida los demas del mismo proposito: solo vale el ultimo enlace usado. */
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE TokenDeUnSoloUso t SET t.usedAt = :ahora "
             + "WHERE t.userId = :userId AND t.purpose = :proposito AND t.usedAt IS NULL")
     int gastarTodos(@Param("userId") Long userId,
                     @Param("proposito") TokenDeUnSoloUso.Proposito proposito,
                     @Param("ahora") LocalDateTime ahora);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM TokenDeUnSoloUso t WHERE t.userId = :userId")
     int borrarDe(@Param("userId") Long userId);
 }

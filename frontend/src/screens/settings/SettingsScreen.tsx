@@ -20,6 +20,7 @@ type SettingsStackParamList = {
   PeriodConfig: undefined;
   CurrencyConfig: undefined;
   Household: undefined;
+  MiCuenta: undefined;
   AdminUsers: undefined;
   AdminRoles: undefined;
   AdminModules: undefined;
@@ -69,6 +70,17 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       {/* Menu items */}
+      <Card
+        style={styles.menuItem}
+        accessibilityLabel="Mi cuenta y privacidad: tus datos, la política y borrar la cuenta"
+        onPress={() => navigation.navigate('MiCuenta')}
+      >
+        <View style={styles.menuRow}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Icono nombre="key" color={colors.primary} /><AppText variant="body">Mi cuenta y privacidad</AppText></View>
+          <AppText variant="body" color={colors.textMuted}>›</AppText>
+        </View>
+      </Card>
+
       <Card
         style={styles.menuItem}
         accessibilityLabel="Exportar tus datos a Excel"

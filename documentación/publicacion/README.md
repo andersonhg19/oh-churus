@@ -205,3 +205,8 @@ Revisar cada captura antes de subirla: nada de nombres, correos o montos reales,
 - [ ] 15. Responder observaciones de revisión, corregir y reenviar.
 - [ ] 16. Tras la aprobación: cambiar la clave de la cuenta demo, revisar respaldos y monitoreo.
 - [ ] 17. Revisar el tema del RNBD con un abogado y dejar documentado el canal de consultas y reclamos.
+
+## Plan completo
+
+- [plan-a-tope.md](plan-a-tope.md): requisitos de las tiendas con fuente, vacíos técnicos P0/P1/P2, ideas de apps semejantes y fases.
+- [iphone-android-y-operacion.md](iphone-android-y-operacion.md): generar la app en el Mac (gratis con Personal Team o con la cuenta de pago), Android y operación del servidor (respaldos fuera de casa, monitoreo, servidor público, correo).

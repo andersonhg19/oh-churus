@@ -36,7 +36,7 @@ No hay más servicios. **fasting-service ya no existe** (queda su spec en `docum
 | Spring Boot | 3.5.16 (antes 3.2.5, sin parches desde 2024) | parent de `backend/pom.xml` |
 | Spring Cloud | 2025.0.3 (gateway 4.3: `spring.cloud.gateway.server.webflux.*`; `trusted-proxies: ".*"` para que siga añadiendo `X-Forwarded-For`) | `spring-cloud.version` |
 | PostgreSQL | 14 (imagen `postgres:14`) | `docker-compose.yml` |
-| Flyway | la que gestiona Boot (`flyway-core`, sin versión explícita) | pom de auth y budget |
+| Flyway | la que gestiona Boot (10.x): `flyway-core` + `flyway-database-postgresql`, sin versión explícita | pom de auth y budget |
 | JPA/Hibernate | la de Boot; `ddl-auto=validate` en todos los perfiles | `application.properties` |
 | JWT | `com.auth0:java-jwt` 4.4.0 (HMAC256) | pom de auth y budget |
 | ModelMapper | 2.4.2 | pom de auth y budget |

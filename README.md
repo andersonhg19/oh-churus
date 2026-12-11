@@ -159,8 +159,7 @@ vuelva a llenar de deuda ya pagada.
 ### 4.1 Con Docker Compose (la forma recomendada)
 
 Todo el sistema, incluido el frontend web, esta en el `docker-compose.yml` de la
-raiz. El de `backend/docker-compose.yml` es mas antiguo y **no incluye
-fasting-service ni frontend**: usa el de la raiz.
+raiz (la copia antigua de `backend/docker-compose.yml` se retiro).
 
 1. **Crea un `.env` en la raiz.** No esta en el repo (es un secreto). Contenido
    minimo:

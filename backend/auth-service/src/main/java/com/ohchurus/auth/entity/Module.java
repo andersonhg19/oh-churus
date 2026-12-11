@@ -10,10 +10,11 @@ import java.time.LocalDateTime;
 /**
  * Un modulo es una APLICACION dentro de la plataforma.
  *
- * Hoy hay dos —las finanzas y el ayuno— y estan cableadas a mano en la
- * navegacion del movil: quien entra las ve las dos, siempre, porque la lista
- * de pestañas es un array escrito en un fichero .tsx. Meter una tercera
- * aplicacion significaba editar ese array y volver a publicar la app.
+ * Cuando nacio habia dos —las finanzas y el ayuno, retirado en la ola 7—
+ * cableadas a mano en la navegacion del movil: quien entraba las veia las dos,
+ * siempre, porque la lista de pestañas era un array escrito en un fichero
+ * .tsx. Meter otra aplicacion significaba editar ese array y volver a
+ * publicar la app.
  *
  * Con esto, una aplicacion nueva es una fila y sus paginas, y quien la ve lo
  * decide un permiso. Es el paso que HexaQuantum resuelve con

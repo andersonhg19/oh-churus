@@ -11,7 +11,7 @@
 # servidor pequeno. El stack completo baja de 3,1 GB a ~1,5 GB.
 #
 # Los numeros salen de la medicion y no de un catalogo: budget-service es el
-# que mas trabaja —movimientos, reparto, sobres, importacion— y lleva mas.
+# que mas trabaja —movimientos, plan, deudas, exportar— y lleva mas.
 # UseSerialGC porque con heaps de 300 MB el recolector paralelo gasta mas en
 # hilos de lo que ahorra.
 # ---------------------------------------------------------------------------

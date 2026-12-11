@@ -10,6 +10,8 @@ export const ESTADOS: Record<EstadoCategoria, { texto: string; tono: 'bien' | 'a
   META_CUMPLIDA: { texto: 'Meta cumplida', tono: 'bien' },
   META_INCUMPLIDA: { texto: 'Meta no cumplida', tono: 'mal' },
   EN_CURSO: { texto: 'Ahorro en curso', tono: 'neutro' },
+  /* Un ahorro sin meta este mes: no cuenta como cumplida ni incumplida. */
+  SIN_META: { texto: 'Sin meta este mes', tono: 'neutro' },
 };
 
 export const ESTADOS_ELEMENTO: Record<ElementoDelPlan['status'], { texto: string; tono: 'bien' | 'aviso' | 'mal' | 'neutro' }> = {
@@ -45,6 +47,8 @@ function fraseBase(
   const real = formatCurrency(c.actual);
   const liberado = c.released && c.released > 0 ? ` Se liberaron ${formatCurrency(c.released)} para otras cosas.` : '';
   if (c.kind === 'SAVING') {
+    /* Sin meta no hay nada que cumplir: solo se dice lo que se metio. */
+    if (!(c.allocated > 0)) return cerrado ? `Sin meta este mes: se ahorraron ${real}.` : `Sin meta este mes: van ${real} ahorrados.`;
     if (c.actual >= c.allocated && c.allocated > 0) return `Se quería ahorrar ${plan} y se ahorró ${real}.`;
     const falta = formatCurrency(Math.max(0, c.allocated - c.actual));
     return (cerrado

@@ -8,7 +8,7 @@ export type Alcance = { tipo: 'HOGAR' } | { tipo: 'PERSONA'; userId: number };
 
 export type EstadoCategoria =
   | 'DENTRO' | 'EN_RIESGO' | 'EXCEDIDO' | 'SIN_PRESUPUESTO'
-  | 'META_CUMPLIDA' | 'META_INCUMPLIDA' | 'EN_CURSO';
+  | 'META_CUMPLIDA' | 'META_INCUMPLIDA' | 'EN_CURSO' | 'SIN_META';
 
 export interface ElementoDelPlan {
   /** null en un ingreso anotado suelto (no viene de un programado). */

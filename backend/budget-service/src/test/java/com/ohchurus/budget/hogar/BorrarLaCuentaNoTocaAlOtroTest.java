@@ -2,6 +2,8 @@ package com.ohchurus.budget.hogar;
 
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ohchurus.budget.entity.BudgetAllocation;
 import com.ohchurus.budget.entity.Card;
 import com.ohchurus.budget.entity.CardPayment;
@@ -150,12 +152,15 @@ class BorrarLaCuentaNoTocaAlOtroTest {
                 .sign(Algorithm.HMAC256(secreto + "|borrar-cuenta"));
     }
 
-    private String borrarComo(Long userId, String comprobante) throws Exception {
-        String sesion = "Bearer " + JWT.create().withSubject("u" + userId + "@ohchurus.com")
+    private String sesionDe(Long userId) {
+        return "Bearer " + JWT.create().withSubject("u" + userId + "@ohchurus.com")
                 .withClaim("userId", userId)
                 .withExpiresAt(new Date(System.currentTimeMillis() + 3_600_000))
                 .sign(Algorithm.HMAC256(secreto));
-        return mvc.perform(post("/v1/account/erase").header("Authorization", sesion)
+    }
+
+    private String borrarComo(Long userId, String comprobante) throws Exception {
+        return mvc.perform(post("/v1/account/erase").header("Authorization", sesionDe(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"confirmacion\":\"" + comprobante + "\"}"))
                 .andReturn().getResponse().getContentAsString();
@@ -226,6 +231,91 @@ class BorrarLaCuentaNoTocaAlOtroTest {
             assertThat(categorias.findById(compartida)).get().extracting(Category::getUserId).isEqualTo(ANA);
             assertThat(miembros.findByHouseholdIdAndActiveTrue(hogar))
                     .extracting(HouseholdMember::getUserId).containsExactly(ANA);
+        }
+    }
+
+    @Nested
+    @DisplayName("Ana pago gastos comunes con su ahorro privado")
+    class ConElAhorroPrivado {
+
+        private Long ahorroDeAna;
+        private Long comunPagadoConElAhorro;
+        private Long pendienteDeBrunoConElAhorro;
+        private Long programadoDeBrunoConElAhorro;
+
+        @BeforeEach
+        void conAhorro() {
+            ahorroDeAna = categoria(ANA, "Ahorro de Ana", null);
+            movimiento(ANA, ahorroDeAna, true, "Deposito");
+            comunPagadoConElAhorro = movimientos.save(Movement.builder().userId(ANA).categoryId(compartida)
+                    .date(LocalDate.now()).amount(new BigDecimal("50000")).description("Nevera")
+                    .confirmed(true).active(true).fundedFromCategoryId(ahorroDeAna).build()).getId();
+            /* Un pendiente que Ana le paso a Bruno ("esta vez lo pagas tu"), aun con su ahorro. */
+            pendienteDeBrunoConElAhorro = movimientos.save(Movement.builder().userId(BRUNO).categoryId(compartida)
+                    .date(LocalDate.now()).amount(new BigDecimal("50000")).description("Por pagar")
+                    .confirmed(false).active(true).fundedFromCategoryId(ahorroDeAna).build()).getId();
+            programadoDeBrunoConElAhorro = programados.save(ScheduledMovement.builder().userId(BRUNO)
+                    .categoryId(compartida).name("Cuota").amount(new BigDecimal("50000")).frequency(Frequency.MONTHLY)
+                    .startDate(LocalDate.now()).fundedFromCategoryId(ahorroDeAna).active(true).build()).getId();
+        }
+
+        private JsonNode hogarDeBruno() throws Exception {
+            String r = mvc.perform(post("/v1/estado/periodo").header("Authorization", sesionDe(BRUNO))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"budgetStartDay\":1,\"referenceDate\":\"" + LocalDate.now() + "\"}"))
+                    .andReturn().getResponse().getContentAsString();
+            return new ObjectMapper().readTree(r).path("object").path("totals");
+        }
+
+        @Test
+        @DisplayName("lo comun pagado con ese ahorro sigue contando como pagado con ahorro, no como gasto del sueldo")
+        void elHistorialComunNoCambia() throws Exception {
+            JsonNode antes = hogarDeBruno();
+            assertThat(new BigDecimal(antes.path("fromSavings").asText())).isEqualByComparingTo("50000");
+
+            assertThat(borrarComo(ANA, comprobanteDe(ANA, 60_000))).contains("\"correct\":true");
+
+            JsonNode despues = hogarDeBruno();
+            assertThat(new BigDecimal(despues.path("fromSavings").asText()))
+                    .as("sigue pagado con ahorro").isEqualByComparingTo("50000");
+            assertThat(new BigDecimal(despues.path("spent").asText()).subtract(new BigDecimal(despues.path("fromSavings").asText())))
+                    .as("y lo que salio del sueldo no cambia")
+                    .isEqualByComparingTo(new BigDecimal(antes.path("spent").asText()).subtract(new BigDecimal(antes.path("fromSavings").asText())));
+            assertThat(movimientos.findById(comunPagadoConElAhorro)).get()
+                    .extracting(Movement::getFundedFromCategoryId).isEqualTo(ahorroDeAna);
+        }
+
+        @Test
+        @DisplayName("el ahorro queda archivado y sin su nombre; lo que faltaba pagar con el pasa a lo del mes")
+        void elAhorroSeArchivaSinDatos() throws Exception {
+            borrarComo(ANA, comprobanteDe(ANA, 60_000));
+
+            Category archivada = categorias.findById(ahorroDeAna).orElseThrow();
+            assertThat(archivada.getActive()).isFalse();
+            assertThat(archivada.getName()).isEqualTo("Categoría archivada");
+            assertThat(movimientos.findAll()).as("sus depositos se borran")
+                    .noneMatch(m -> ahorroDeAna.equals(m.getCategoryId()));
+            assertThat(movimientos.findById(pendienteDeBrunoConElAhorro)).get()
+                    .extracting(Movement::getFundedFromCategoryId).isNull();
+            assertThat(programados.findById(programadoDeBrunoConElAhorro)).get()
+                    .extracting(ScheduledMovement::getFundedFromCategoryId).isNull();
+        }
+
+        @Test
+        @DisplayName("Bruno puede seguir corrigiendo la nota de ese gasto comun")
+        void elGastoConservadoSeEdita() throws Exception {
+            borrarComo(ANA, comprobanteDe(ANA, 60_000));
+
+            String r = mvc.perform(post("/v1/movements/save").header("Authorization", sesionDe(BRUNO))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"id\":" + comunPagadoConElAhorro + ",\"categoryId\":" + compartida
+                                    + ",\"amount\":50000,\"date\":\"" + LocalDate.now()
+                                    + "\",\"description\":\"Nevera nueva\",\"fundedFromCategoryId\":" + ahorroDeAna + "}"))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(r).contains("\"correct\":true");
+            Movement m = movimientos.findById(comunPagadoConElAhorro).orElseThrow();
+            assertThat(m.getDescription()).isEqualTo("Nevera nueva");
+            assertThat(m.getFundedFromCategoryId()).isEqualTo(ahorroDeAna);
         }
     }
 

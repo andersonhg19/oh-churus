@@ -59,4 +59,9 @@ public interface ScheduledMovementRepository extends JpaRepository<ScheduledMove
                                                @Param("householdIds") List<Long> householdIds);
 
     List<ScheduledMovement> findByUserId(Long userId);
+
+    /** Para no borrar una categoria con programados vivos (en ella, o que se pagan con ella). */
+    long countByCategoryIdAndActiveTrue(Long categoryId);
+
+    long countByFundedFromCategoryIdAndActiveTrue(Long categoryId);
 }

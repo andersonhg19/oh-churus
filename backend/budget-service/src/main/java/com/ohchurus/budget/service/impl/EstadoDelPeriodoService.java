@@ -381,10 +381,15 @@ public class EstadoDelPeriodoService {
             /* Pagado con plata ya ahorrada: SI es gasto de su categoria (el
                carro se reparo), pero no sale de lo que entro este mes, asi que
                no baja lo libre; lo que baja es el ahorro de donde salio. */
-            Acum origen = m.getFundedFromCategoryId() != null ? acum(porCat, cache, m.getFundedFromCategoryId()) : null;
-            if (origen != null) {
+            /* Que se pago con un ahorro lo dice el movimiento, aunque ese
+               ahorro ya este archivado (su dueno borro la cuenta): la historia
+               del hogar no cambia y no pasa a ser gasto del sueldo. */
+            if (m.getFundedFromCategoryId() != null) {
                 c.delAhorro = c.delAhorro.add(v);
                 totDelAhorro = totDelAhorro.add(v);
+            }
+            Acum origen = m.getFundedFromCategoryId() != null ? acum(porCat, cache, m.getFundedFromCategoryId()) : null;
+            if (origen != null) {
                 origen.retirado = origen.retirado.add(v);
                 if (detalle) {
                     Map<String, Object> x = new LinkedHashMap<>();
@@ -435,6 +440,24 @@ public class EstadoDelPeriodoService {
            una categoria con un ahorro mensual y un pago anual era "ahorro"
            once meses y "gasto" (sin saldo) el mes del pago. Si mezcla las dos
            cosas es una categoria de gasto, siempre. */
+        /* Un ahorro es una cuenta que sigue existiendo aunque este mes no se
+           toque: su saldo se arrastra. Antes, un mes sin deposito, sin retiro
+           y sin fecha suya lo hacia desaparecer de Ahorros, del total ahorrado
+           y de "Pagado con". Entra siempre que sea de este alcance: en el
+           HOGAR, si es comun; en una PERSONA, si es suyo, si le toca ponerle
+           plata o si tiene saldo ahi. */
+        Set<Long> ahorrosQueSiempreSeVen = new HashSet<>();
+        for (Linea l : lineas) {
+            Long id = l.cat().getId();
+            if (l.ingreso() || l.clase() != ScheduledKind.SAVING || dePago.contains(id)
+                    || ahorrosQueSiempreSeVen.contains(id)) continue;
+            boolean esDelAlcance;
+            if (alcance.hogar()) esDelAlcance = l.compartida();
+            else if (!l.compartida()) esDelAlcance = alcance.persona().equals(l.cat().getUserId());
+            else esDelAlcance = alcance.persona().equals(l.pagador())
+                    || saldoDelAhorro(l.cat(), alcance, fin).signum() != 0;
+            if (esDelAlcance && acum(porCat, cache, id) != null) ahorrosQueSiempreSeVen.add(id);
+        }
         for (Map.Entry<Long, Acum> e : porCat.entrySet()) {
             e.getValue().ahorro = deAhorro.contains(e.getKey()) && !dePago.contains(e.getKey());
         }
@@ -455,7 +478,7 @@ public class EstadoDelPeriodoService {
                lo comun es del hogar, no de nadie en particular. */
             if (!c.tieneAsignacion) c.asignado = c.planDeLineas;
             if (c.asignado.signum() == 0 && c.real.signum() == 0 && c.comprometido.signum() == 0 && c.elementos.isEmpty()
-                    && c.retirado.signum() == 0) continue;
+                    && c.retirado.signum() == 0 && !ahorrosQueSiempreSeVen.contains(c.cat.getId())) continue;
             boolean esAhorro = c.ahorro;
             /* El presupuesto de la categoria se mide con lo que salio del mes:
                lo pagado con el ahorro se ensena aparte, no la "pasa". */
@@ -470,7 +493,11 @@ public class EstadoDelPeriodoService {
                    cierre compara con lo PLANEADO aunque se haya liberado: dice
                    con honestidad que no se ahorro. Lo que sigue pidiendo el mes
                    (lo planeado menos lo liberado) va aparte, en currentGoal. */
-                if (c.real.compareTo(c.asignado) >= 0) { estado = "META_CUMPLIDA"; metasCumplidas++; }
+                /* Un mes sin meta no es meta cumplida ni incumplida: no se
+                   cuenta en el cierre (antes cada ahorro sin meta sumaba una
+                   "cumplida" que nadie se habia propuesto). */
+                if (c.asignado.signum() == 0) estado = "SIN_META";
+                else if (c.real.compareTo(c.asignado) >= 0) { estado = "META_CUMPLIDA"; metasCumplidas++; }
                 else if (cerrado) { estado = "META_INCUMPLIDA"; metasIncumplidas++; }
                 else estado = "EN_CURSO";
                 totAhorroMeta = totAhorroMeta.add(c.asignado);

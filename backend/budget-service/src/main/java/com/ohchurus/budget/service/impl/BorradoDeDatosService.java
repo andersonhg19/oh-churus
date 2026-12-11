@@ -45,7 +45,10 @@ import java.util.Optional;
  *    sus filas en las tablas retiradas (cuentas, repartos, importacion). Una
  *    categoria suya que todavia usan filas ajenas (de alguien que salio antes
  *    de un hogar que ahora se cierra) no se puede borrar sin romper esas
- *    filas: se desactiva.
+ *    filas: se desactiva y se archiva sin su nombre. Asi pasa con un ahorro
+ *    privado con el que se pagaron gastos comunes que se conservan: el gasto
+ *    sigue siendo "pagado con un ahorro" (no gasto del sueldo del hogar). Lo
+ *    que aun FALTABA pagar con un ahorro suyo pasa a pagarse con lo del mes.
  *
  * Todo en una transaccion: o se hace entero o no se hace nada (y auth no
  * anonimiza la cuenta).
@@ -105,6 +108,15 @@ public class BorradoDeDatosService {
             em.flush();
             /* Los programados que le tocaba pagar vuelven a quien los creo. */
             ejecutar("UPDATE oc_budget_scheduled_movement SET payer_user_id = NULL WHERE payer_user_id = :yo", yo);
+            /* Lo que FALTA pagar con un ahorro suyo (a esta altura solo le
+               quedan las categorias privadas: lo comun ya paso al heredero) ya
+               no puede salir de ahi: pasa a pagarse con lo del mes. Lo ya
+               pagado con ese ahorro no se toca (ver categorias, abajo). */
+            String susCategorias = "(SELECT c.id FROM oc_budget_category c WHERE c.user_id = :yo)";
+            ejecutar("UPDATE oc_budget_movement SET funded_from_category_id = NULL WHERE user_id <> :yo "
+                    + "AND confirmed = FALSE AND funded_from_category_id IN " + susCategorias, yo);
+            ejecutar("UPDATE oc_budget_scheduled_movement SET funded_from_category_id = NULL WHERE user_id <> :yo "
+                    + "AND funded_from_category_id IN " + susCategorias, yo);
 
             // ------------------------------------------- 2. borrar lo propio
             /* Lo que se conserva: lo ya pagado en categorias de hogares que
@@ -136,10 +148,17 @@ public class BorradoDeDatosService {
                     + "(SELECT x.id FROM (SELECT c.id FROM oc_budget_category c WHERE c.user_id = :yo) x)", yo);
             int categorias = ejecutar("DELETE FROM oc_budget_category WHERE user_id = :yo "
                     + "AND NOT EXISTS (SELECT 1 FROM oc_budget_movement m WHERE m.category_id = oc_budget_category.id) "
+                    + "AND NOT EXISTS (SELECT 1 FROM oc_budget_movement m WHERE m.funded_from_category_id = oc_budget_category.id) "
                     + "AND NOT EXISTS (SELECT 1 FROM oc_budget_scheduled_movement s WHERE s.category_id = oc_budget_category.id) "
                     + "AND NOT EXISTS (SELECT 1 FROM oc_budget_allocation a WHERE a.category_id = oc_budget_category.id)", yo);
+            /* Las que quedan (otros aun las usan; p. ej. un ahorro privado con
+               el que se pagaron gastos comunes que se conservan) se archivan
+               SIN sus datos: ni su nombre ni su descripcion. Asi el gasto
+               comun sigue contando como pagado con un ahorro y no como gasto
+               del sueldo del hogar. */
             int categoriasDesactivadas = ejecutar(
-                    "UPDATE oc_budget_category SET active = FALSE WHERE user_id = :yo", yo);
+                    "UPDATE oc_budget_category SET active = FALSE, name = 'Categoría archivada', description = NULL "
+                    + "WHERE user_id = :yo", yo);
 
             /* Tablas de funciones retiradas en la ola 7: tambien son sus datos. */
             ejecutar("DELETE FROM oc_budget_account WHERE user_id = :yo", yo);

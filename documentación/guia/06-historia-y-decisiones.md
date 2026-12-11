@@ -131,6 +131,14 @@ Exportar a Excel se queda.
   omitido, que editar un programado no le quite el ahorro que la lista no
   muestra, crear un segundo hogar, y que un token viejo guardado no impida
   volver a entrar. Lo que se encontró y no se tocó está en la guía 03 §9.
+- **Integridad de ahorros (dic. 2026, rama `integridad-ahorros`)** (backend y
+  un texto del front) — cuatro fallos confirmados: un ahorro sin movimientos ni
+  meta en el mes desaparecía; borrar un depósito ya usado dejaba el ahorro en
+  negativo; se podía borrar una categoría con programados activos; y borrar la
+  cuenta borraba el ahorro privado con el que se pagaron gastos comunes, que
+  pasaban a contar como gasto del sueldo. Decisiones 28–31. Pruebas:
+  `LaIntegridadDeLosAhorrosTest` y `BorrarLaCuentaNoTocaAlOtroTest`
+  ("Ana pagó gastos comunes con su ahorro privado").
 
 ---
 
@@ -379,6 +387,47 @@ falta. No las borres ni las reutilices sin preguntar.
       usa el del teléfono (o del navegador); en cuanto se toca el interruptor
       manda esa elección, como antes. Quien ya lo había cambiado no nota nada.
     - *Dónde:* `ThemeContext`, `app.json` (`userInterfaceStyle: automatic`).
+28. **Un ahorro es una cuenta que no desaparece** (dic. 2026).
+    - *Por qué:* como un bolsillo o "pot" de cualquier app de finanzas, su saldo
+      se arrastra de un mes a otro. Un mes sin depósitos, retiros ni meta lo
+      hacía desaparecer de Ahorros, del total ahorrado y de "Pagado con".
+    - *Cómo:* mientras exista (tenga un programado de ahorro), sale con su saldo
+      en todos los periodos. Un mes **sin meta** tiene el estado `SIN_META`: no
+      cuenta como meta cumplida ni incumplida en el cierre (antes contaba como
+      "cumplida"); las metas que sí hay se cuentan igual que antes.
+    - *Dónde:* `EstadoDelPeriodoService.calcular` (`ahorrosQueSiempreSeVen`,
+      `SIN_META`); `frontend/src/utils/estadoTextos.ts`. Guía 02 §6.1.
+29. **Un depósito ya usado no se borra ni se baja** (dic. 2026).
+    - *Por qué:* el saldo de un ahorro solo se protegía al retirar; borrar el
+      depósito después dejaba el ahorro en negativo. Como en un banco: no se
+      anula un ingreso con el que ya se pagó algo sin antes reversar ese pago.
+    - *Cómo:* borrar, bajar, mover de categoría o volver pendiente un depósito
+      se rechaza si el saldo de quien lo hizo quedaría negativo, con el mensaje
+      "No se puede borrar este depósito: ya se usó parte de ese dinero…". Es la
+      misma cuenta que valida los retiros (`saldoDe`), no una segunda.
+    - *Dónde:* `MovementServiceImpl.validarQueElDepositoNoSeHayaUsado`. Guía 02
+      §2.4 y §2.7.
+30. **Una categoría con programados activos no se borra** (dic. 2026).
+    - *Por qué:* el borrado de categorías es lógico y ya se impedía con
+      movimientos activos, pero no con programados: el mes siguiente sus
+      pendientes nacían en una categoría borrada y no se podían editar.
+    - *Cómo:* se rechaza mientras tenga programados activos en ella o que se
+      paguen con ella (como ahorro), diciendo cuántos y que se muevan a otra
+      categoría o se borren primero. Lo histórico no se toca.
+    - *Dónde:* `CategoryServiceImpl.delete`. Guía 02 §3.
+31. **Borrar la cuenta no reescribe la historia del hogar** (dic. 2026).
+    - *Por qué:* como en Splitwise o YNAB cuando un miembro sale, lo compartido
+      se conserva intacto. Al borrar la cuenta se borraba el ahorro privado con
+      el que se habían pagado gastos comunes, y esos gastos pasaban a contar
+      como gasto del sueldo del hogar.
+    - *Cómo:* ese ahorro queda **archivado** (inactivo, sin nombre ni
+      descripción) mientras gastos conservados lo referencien; el estado del
+      periodo cuenta como "pagado con ahorro" todo movimiento que lo diga,
+      aunque su ahorro esté archivado. Lo que **faltaba** pagar con él pasa a
+      pagarse con lo del mes. El resto de lo privado se borra como antes, y
+      borrar la cuenta sigue siendo siempre posible (requisito de tiendas).
+    - *Dónde:* `BorradoDeDatosService`, `EstadoDelPeriodoService.calcular`.
+      Guía 02 §6.3 y §9.3.
 
 Además siguen vigentes las invariantes técnicas de las olas 1–4 (identidad del
 token, "no existe" en vez de "no puedes", Flyway con `validate`, guardarraíles de

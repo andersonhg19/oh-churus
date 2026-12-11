@@ -128,6 +128,9 @@ Confirmado/no confirmado **no** está en `Computables`: cada cálculo elige
 2. Fecha y monto en rango (`validarFechaYMonto`).
 3. Si trae `scheduledMovementId`, el programado debe ser visible (`validarProgramado`).
 4. Ahorro de origen válido (`validarOrigen`) y con saldo suficiente (`validarSaldoDelAhorro`).
+   Al editar, si el retiro del mismo ahorro **sigue igual o baja**, no se vuelve a
+   exigir saldo (así se corrige la nota de un gasto común pagado con un ahorro
+   archivado, §9.3).
 5. Tarjeta válida (`validarTarjeta`): **mía**, activa, y la categoría debe ser EXPENSE.
    Al editar, la tarjeta o el ahorro que el movimiento **ya tenía** no se vuelven a
    exigir como míos ni activos (la pareja corrige la nota de una compra hecha con mi
@@ -135,6 +138,10 @@ Confirmado/no confirmado **no** está en `Computables`: cada cálculo elige
 6. Al editar: no se puede mover un gasto de la pareja a **mi** categoría privada (404).
 7. Al editar: no se cambian las cuotas (400 "borra la compra y anótala de nuevo").
 8. Al editar: `scheduledMovementId` nulo no desengancha (solo se cambia si llega valor).
+9. Al editar un **depósito** (gasto confirmado en una categoría con la que ya se
+   pagó algo): bajarlo, moverlo de categoría o volverlo pendiente no puede dejar
+   ese ahorro en negativo (`validarQueElDepositoNoSeHayaUsado`, dic. 2026). 400
+   "No se puede bajar este depósito: ya se usó parte de ese dinero…".
 
 Errores: cualquier excepción ⇒ `Transacciones.revertir()` + `ResultDTO(false, ..., 500)`.
 Esto es necesario porque atrapar una excepción dentro de `@Transactional` no
@@ -164,6 +171,14 @@ el otro"; el cambio permanente se hace en el programado (`payerUserId`).
 (`purchaseId`), **se borran todas las cuotas**. Borrar un pendiente de un
 programado significa "omite esta ocurrencia": no se regenera (§5.3).
 
+**Un depósito ya usado no se borra** (dic. 2026): si borrar un gasto confirmado
+dejaría en negativo el saldo de quien lo hizo en esa categoría (porque ya pagó
+cosas "con" ese ahorro), responde 400 "No se puede borrar este depósito: ya se
+usó parte de ese dinero. Borra primero los gastos o retiros pagados con este
+ahorro." Es la misma cuenta de `validarSaldoDelAhorro` (`saldoDe`: lo que esa
+persona metió menos lo que pagó con él, todas las fechas), mirada del lado del
+depósito. Si con esa categoría nunca se pagó nada, no hay nada que validar.
+
 ### 2.8 Listar
 
 - `getAll` (`/all`): paginado por fecha desc. Con hogar usa
@@ -188,7 +203,13 @@ programado significa "omite esta ocurrencia": no se regenera (§5.3).
 - **Jerarquía:** `parentId`, máximo 3 niveles (`MAX_DEPTH`), sin ciclos (`getDepth`).
 - **Nombre único** por dueño y nivel, comparando sin mayúsculas, tildes ni espacios
   extra, contra las propias **y las del hogar** (`yaExisteParecida`, `normalizar`).
-- **Borrar:** lógico; prohibido si tiene hijas activas o movimientos activos.
+- **Borrar:** lógico (`active=false`; los movimientos no se tocan); prohibido si
+  tiene hijas activas, movimientos activos (pagados o pendientes) **o programados
+  activos** en ella o que se pagan con ella (`fundedFromCategoryId`). En ese último
+  caso responde 400 "No se puede borrar esta categoría: tiene N programados
+  activos. Muévelos a otra categoría o bórralos primero en Programados." (dic.
+  2026; antes se borraba y el mes siguiente sus pendientes nacían sin categoría y
+  no se podían editar). El formulario de categoría muestra el mensaje del servidor.
 - **Árbol:** `getTree` — si el padre no es visible, el hijo sube a raíz (pasaba al
   salir de un hogar).
 - `reimbursable`: se guarda y se edita, pero **ningún cálculo lo usa hoy** (era
@@ -397,7 +418,17 @@ tiene una fecha suya.
 
 - **Depositar** = anotar un gasto (confirmado) en esa categoría.
 - **Meta del periodo** = asignación, o lo planeado en sus programados SAVING.
-- Estado: `META_CUMPLIDA` si real ≥ meta; `META_INCUMPLIDA` si el periodo está cerrado y no; si no `EN_CURSO`. Meta 0 nunca se incumple.
+- Estado: `SIN_META` si la meta del periodo es 0 (no cuenta ni como cumplida ni
+  como incumplida en `compliance`); `META_CUMPLIDA` si real ≥ meta;
+  `META_INCUMPLIDA` si el periodo está cerrado y no; si no `EN_CURSO`.
+- **Un ahorro siempre se ve** (dic. 2026): es una cuenta que sigue existiendo
+  aunque el mes no se toque, y su saldo se arrastra. Aunque no tenga depósitos,
+  retiros, meta ni fecha en el periodo, sale en `categories` (con `balance`), suma
+  en `totals.savingsBalance` y por eso aparece en la pantalla Ahorros y en
+  "Pagado con" (`useAhorros`). Entra si es del alcance: en HOGAR, si es común; en
+  PERSONA, si es privado suyo, si le toca ponerle plata (es el pagador de un
+  programado SAVING) o si tiene saldo ahí (`ahorrosQueSiempreSeVen` en
+  `EstadoDelPeriodoService.calcular`). El privado de otra persona nunca entra.
 - `currentGoal = max(0, meta − liberado)` (lo que sigue pidiendo el mes).
 
 ### 6.2 Saldo
@@ -427,6 +458,8 @@ Migración `MIG/comun/V13__gasto_pagado_con_el_ahorro.sql`. Reglas (`MovementSer
   si no, el programado. Lo usan el estado del periodo y la quincena.
 
 **Cómo cuenta** (`EstadoDelPeriodoService.calcular`, bloque "Pagado con plata ya ahorrada"):
+- Lo decide el **movimiento** (`fundedFromCategoryId` no nulo), aunque el ahorro
+  de origen ya esté archivado (su dueño borró la cuenta, §9.3).
 - **Sí** es gasto de su categoría (`actual` lo incluye; la reparación del carro es gasto del carro).
 - **No** baja lo libre: se suma a `delAhorro`/`totals.fromSavings` y se resta de lo gastado al calcular `freeToSpend`.
 - Baja el saldo del ahorro de origen (`withdrawn`, `withdrawals`).
@@ -629,7 +662,8 @@ se paga con un ahorro (ola 7.9), la cuota adelantada también sale de él
 - Borrar la cuenta (`BorradoDeCuentaService` en auth + `BorradoDeDatosService` en budget): contraseña + escribir `BORRAR`; solo si `BORRAR_CUENTA_HABILITADO`. Nunca afecta a la otra persona:
   - Si el hogar tiene más miembros, **lo común pasa al heredero** (el OWNER, o el miembro más antiguo, que queda OWNER): categorías del hogar creadas por quien se va, sus programados, pendientes y asignaciones en ellas. Lo ya confirmado en categorías del hogar **se conserva** (es historia común). Donde era "quien paga", queda vacío.
   - Si estaba sola, el hogar se cierra (`active=false`).
-  - Todo lo personal se borra (movimientos, programados, tarjetas y sus pagos, asignaciones, bolsas, categorías; las que otros aún referencian se desactivan).
+  - Todo lo personal se borra (movimientos, programados, tarjetas y sus pagos, asignaciones, bolsas, categorías; las que otros aún referencian se desactivan y se **archivan sin datos**: nombre "Categoría archivada", sin descripción).
+  - **Ahorro privado con el que se pagaron gastos comunes** (dic. 2026): esos gastos se conservan con su `fundedFromCategoryId`, así que el ahorro no se borra: queda archivado (inactivo, sin nombre). Esos gastos siguen contando como pagados con ahorro, no como gasto del sueldo del hogar. Lo que **faltaba** pagar con ese ahorro (pendientes y programados de otros) pasa a pagarse con lo del mes (`fundedFromCategoryId` nulo). Borrar la cuenta sigue siendo siempre posible.
   - En auth la cuenta se **anonimiza** (nombre "Cuenta borrada", correo `cuenta-borrada-<id>@borrada.invalid`, clave aleatoria, sin roles, inactiva) y la auditoría pierde el correo real. Si budget falla, no cambia nada.
   - No se puede borrar la última cuenta ADMIN.
 - Salir/expulsar: el OWNER saca, o uno mismo se sale; el OWNER no se puede sacar. Al salir, `limpiarRastroDelExpulsado`: sus subcategorías personales colgadas de categorías del hogar suben a raíz, y sus asignaciones sobre lo del hogar se desactivan.

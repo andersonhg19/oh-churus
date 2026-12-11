@@ -16,7 +16,7 @@ import { movementService } from '../../services/movementService';
 import { categoryService } from '../../services/categoryService';
 import { budgetAllocationService } from '../../services/budgetAllocationService';
 import { deudaService } from '../../services/deudaService';
-import { fraseDelCierre } from '../../utils/estadoTextos';
+import { fraseDelCierre, ESTADOS } from '../../utils/estadoTextos';
 
 const mockNavegar = jest.fn();
 jest.mock('@react-navigation/native', () => ({
@@ -299,6 +299,15 @@ describe('La frase del cierre', () => {
       .toMatch(/Se esperaban .*510.000 y se gastaron .*13.100: sobraron .*496.900. Además, .*800.000 se pagaron con el ahorro/);
     expect(fraseDelCierre({ kind: 'SAVING', allocated: 3000000, actual: 3000000, withdrawn: 800000, status: 'META_CUMPLIDA' }, true))
       .toMatch(/se ahorró .*3.000.000. Se sacaron .*800.000 del ahorro/);
+  });
+
+  it('un ahorro sin meta en el mes no se dice cumplido ni incumplido: solo lo que se metió', () => {
+    expect(ESTADOS.SIN_META.texto).toBe('Sin meta este mes');
+    expect(fraseDelCierre({ kind: 'SAVING', allocated: 0, actual: 0, status: 'SIN_META' }, true))
+      .toMatch(/^Sin meta este mes: se ahorraron .*0\.$/);
+    expect(fraseDelCierre({ kind: 'SAVING', allocated: 0, actual: 50000, status: 'SIN_META' }, false))
+      .toMatch(/^Sin meta este mes: van .*50.000 ahorrados\.$/);
+    expect(fraseDelCierre({ kind: 'SAVING', allocated: 0, actual: 0, status: 'SIN_META' }, true)).not.toMatch(/faltaron|cumpli/);
   });
 });
 

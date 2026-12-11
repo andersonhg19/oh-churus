@@ -189,8 +189,21 @@ public class MovementServiceImpl implements MovementService {
         if (origenInvalido != null) return origenInvalido;
         BigDecimal yaSalia = origen(origenPedido) != null && origen(origenPedido).equals(movement.getFundedFromCategoryId())
                 && Boolean.TRUE.equals(movement.getConfirmed()) ? movement.getAmount() : null;
-        ResultDTO noAlcanza = validarSaldoDelAhorro(origen(origenPedido), dto.getAmount(), yaSalia, movement.getUserId());
+        /* Si el retiro sigue igual o baja, no saca nada nuevo del ahorro: no se
+           vuelve a exigir saldo. Asi se puede corregir la nota de un gasto
+           comun pagado con un ahorro que quedo archivado (su dueno borro la
+           cuenta) y que ya no tiene depositos. */
+        boolean noSacaMas = yaSalia != null && dto.getAmount() != null && dto.getAmount().compareTo(yaSalia) <= 0;
+        ResultDTO noAlcanza = noSacaMas ? null
+                : validarSaldoDelAhorro(origen(origenPedido), dto.getAmount(), yaSalia, movement.getUserId());
         if (noAlcanza != null) return noAlcanza;
+        /* Y del lado del deposito: bajarlo, moverlo de categoria o volverlo
+           pendiente tampoco puede dejar el ahorro en negativo. */
+        boolean sigueConfirmado = dto.getConfirmed() != null ? dto.getConfirmed() : Boolean.TRUE.equals(movement.getConfirmed());
+        BigDecimal queda = categoriaFinal != null && categoriaFinal.equals(movement.getCategoryId()) && sigueConfirmado
+                && dto.getAmount() != null ? dto.getAmount() : BigDecimal.ZERO;
+        ResultDTO yaSeUso = validarQueElDepositoNoSeHayaUsado(movement, queda, false);
+        if (yaSeUso != null) return yaSeUso;
         Long tarjetaPedida = dto.getCardId() != null ? dto.getCardId() : movement.getCardId();
         ResultDTO tarjetaInvalida = validarTarjeta(tarjetaPedida, origenPedido, categoriaFinal, movement.getCardId());
         if (tarjetaInvalida != null) return tarjetaInvalida;
@@ -255,6 +268,18 @@ public class MovementServiceImpl implements MovementService {
     /* Paquete y no privado: adelantar una cuota (DeudasService) valida igual. */
     ResultDTO validarSaldoDelAhorro(Long ahorroId, java.math.BigDecimal monto, java.math.BigDecimal yaSalia, Long dueno) {
         if (ahorroId == null || monto == null) return null;
+        java.math.BigDecimal saldo = saldoDe(ahorroId, dueno);
+        if (yaSalia != null) saldo = saldo.add(yaSalia);
+        if (monto.compareTo(saldo) > 0) {
+            String nombre = categoryRepository.findById(ahorroId).map(Category::getName).orElse("el ahorro");
+            return new ResultDTO(false, "En " + nombre + " hay " + saldo.setScale(0, java.math.RoundingMode.DOWN).toPlainString()
+                    + ": no alcanza para pagar " + monto.setScale(0, java.math.RoundingMode.DOWN).toPlainString(), 400);
+        }
+        return null;
+    }
+
+    /** Lo que una persona tiene en un ahorro: lo que metio menos lo que pago con el, de todos los meses. */
+    private java.math.BigDecimal saldoDe(Long ahorroId, Long dueno) {
         LocalDate siempre = LocalDate.of(9999, 12, 31);
         java.math.BigDecimal saldo = java.math.BigDecimal.ZERO;
         for (Movement m : movementRepository.findByCategoryIdAndActiveTrueAndConfirmedTrueAndDateLessThanEqual(ahorroId, siempre)) {
@@ -263,13 +288,34 @@ public class MovementServiceImpl implements MovementService {
         for (Movement m : movementRepository.findByFundedFromCategoryIdAndActiveTrueAndConfirmedTrueAndDateLessThanEqual(ahorroId, siempre)) {
             if (com.ohchurus.budget.util.Computables.suma(m) && java.util.Objects.equals(m.getUserId(), dueno)) saldo = saldo.subtract(com.ohchurus.budget.util.Computables.importe(m));
         }
-        if (yaSalia != null) saldo = saldo.add(yaSalia);
-        if (monto.compareTo(saldo) > 0) {
-            String nombre = categoryRepository.findById(ahorroId).map(Category::getName).orElse("el ahorro");
-            return new ResultDTO(false, "En " + nombre + " hay " + saldo.setScale(0, java.math.RoundingMode.DOWN).toPlainString()
-                    + ": no alcanza para pagar " + monto.setScale(0, java.math.RoundingMode.DOWN).toPlainString(), 400);
-        }
-        return null;
+        return saldo;
+    }
+
+    /**
+     * Quitar o bajar un DEPOSITO no puede dejar el ahorro en negativo: si esa
+     * plata ya se uso para pagar algo, el saldo quedaria debiendo. Es la misma
+     * cuenta que se valida al retirar (saldoDe), del lado del deposito. Solo
+     * mira lo que de verdad suma (confirmado, activo, sin ser sub-gasto); en
+     * una categoria que nunca pago nada el saldo es lo depositado y pasa
+     * siempre.
+     *
+     * @param queda lo que seguira depositado en esa categoria despues del cambio (0 si se borra)
+     */
+    private ResultDTO validarQueElDepositoNoSeHayaUsado(Movement deposito, java.math.BigDecimal queda, boolean seBorra) {
+        if (!Boolean.TRUE.equals(deposito.getConfirmed()) || !com.ohchurus.budget.util.Computables.suma(deposito)) return null;
+        java.math.BigDecimal antes = com.ohchurus.budget.util.Computables.importe(deposito);
+        if (queda.compareTo(antes) >= 0) return null;
+        /* Si nunca se pago nada con esta categoria, no hay nada que proteger
+           (el caso de casi todo borrado: una sola consulta). */
+        boolean seUso = movementRepository.findByFundedFromCategoryIdAndActiveTrueAndConfirmedTrueAndDateLessThanEqual(
+                        deposito.getCategoryId(), LocalDate.of(9999, 12, 31)).stream()
+                .anyMatch(m -> com.ohchurus.budget.util.Computables.suma(m) && java.util.Objects.equals(m.getUserId(), deposito.getUserId()));
+        if (!seUso) return null;
+        java.math.BigDecimal despues = saldoDe(deposito.getCategoryId(), deposito.getUserId()).subtract(antes).add(queda);
+        if (despues.signum() >= 0) return null;
+        return new ResultDTO(false, seBorra
+                ? "No se puede borrar este depósito: ya se usó parte de ese dinero. Borra primero los gastos o retiros pagados con este ahorro."
+                : "No se puede bajar este depósito: ya se usó parte de ese dinero. Borra primero los gastos o retiros pagados con este ahorro.", 400);
     }
 
     /** 0 en el cuerpo es "ninguno". */
@@ -679,6 +725,8 @@ public class MovementServiceImpl implements MovementService {
         }
 
         Movement entity = movement.get();
+        ResultDTO yaSeUso = validarQueElDepositoNoSeHayaUsado(entity, java.math.BigDecimal.ZERO, true);
+        if (yaSeUso != null) return yaSeUso;
 
         /* Una compra a cuotas es UNA compra: borrar una cuota borra todas,
            o quedarian cuotas sueltas de algo que ya no existe. */

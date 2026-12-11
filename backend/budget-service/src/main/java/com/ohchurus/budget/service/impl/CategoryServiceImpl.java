@@ -33,17 +33,20 @@ public class CategoryServiceImpl implements CategoryService {
     private final CategoryMapper categoryMapper;
     private final HouseholdServiceImpl householdService;
     private final com.ohchurus.budget.util.ControlAcceso acceso;
+    private final com.ohchurus.budget.repository.ScheduledMovementRepository programados;
 
     public CategoryServiceImpl(CategoryRepository categoryRepository,
                                 com.ohchurus.budget.repository.MovementRepository movementRepository,
                                 CategoryMapper categoryMapper,
                                 HouseholdServiceImpl householdService,
-                                com.ohchurus.budget.util.ControlAcceso acceso) {
+                                com.ohchurus.budget.util.ControlAcceso acceso,
+                                com.ohchurus.budget.repository.ScheduledMovementRepository programados) {
         this.categoryRepository = categoryRepository;
         this.movementRepository = movementRepository;
         this.categoryMapper = categoryMapper;
         this.householdService = householdService;
         this.acceso = acceso;
+        this.programados = programados;
     }
 
     @Override
@@ -270,6 +273,17 @@ public class CategoryServiceImpl implements CategoryService {
         boolean hasMovements = movementRepository.existsByCategoryIdAndActiveTrue(id);
         if (hasMovements) {
             return new ResultDTO(false, "No se puede eliminar una categoria con movimientos activos", 400);
+        }
+
+        /* Ni con programados vivos: el mes siguiente generaban pendientes en una
+           categoria borrada, que quedaban sin categoria y no se podian editar.
+           Tambien cuentan los que se pagan con esta categoria (un ahorro). */
+        long conProgramados = programados.countByCategoryIdAndActiveTrue(id)
+                + programados.countByFundedFromCategoryIdAndActiveTrue(id);
+        if (conProgramados > 0) {
+            return new ResultDTO(false, "No se puede borrar esta categoría: tiene " + conProgramados
+                    + (conProgramados == 1 ? " programado activo" : " programados activos")
+                    + ". Muévelos a otra categoría o bórralos primero en Programados.", 400);
         }
 
         Category entity = category.get();

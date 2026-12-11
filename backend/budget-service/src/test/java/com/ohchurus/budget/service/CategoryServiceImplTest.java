@@ -47,6 +47,9 @@ class CategoryServiceImplTest {
 
     @Mock
     private HouseholdServiceImpl householdService;
+
+    @Mock
+    private com.ohchurus.budget.repository.ScheduledMovementRepository programados;
     /* El control de acceso es una preocupacion aparte: aqui se le dice que si
        para poder probar la LOGICA. Que diga que no cuando toca lo comprueba
        AislamientoEntreUsuariosTest, que levanta la app entera con dos usuarios
@@ -427,6 +430,23 @@ class CategoryServiceImplTest {
 
             assertFalse(result.isCorrect());
             assertEquals(400, result.getErrorCode());
+        }
+
+        @Test
+        @DisplayName("no se borra una categoria con programados activos, y el mensaje dice cuantos")
+        void noSeBorraConProgramadosActivos() {
+            when(categoryRepository.findByIdAndActiveTrue(1L)).thenReturn(Optional.of(testCategory));
+            when(categoryRepository.existsByParentIdAndActiveTrue(1L)).thenReturn(false);
+            when(movementRepository.existsByCategoryIdAndActiveTrue(1L)).thenReturn(false);
+            when(programados.countByCategoryIdAndActiveTrue(1L)).thenReturn(2L);
+            when(programados.countByFundedFromCategoryIdAndActiveTrue(1L)).thenReturn(1L);
+
+            ResultDTO result = categoryService.delete(1L);
+
+            assertFalse(result.isCorrect());
+            assertEquals(400, result.getErrorCode());
+            assertTrue(result.getMessage().contains("3 programados activos"), result.getMessage());
+            verify(categoryRepository, never()).save(any());
         }
 
         @Test

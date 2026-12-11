@@ -372,7 +372,7 @@ calcula el servidor (`planService`, `/BUDGET-SERVICE/oh-churus/v1/plan/...`), la
   El total de arriba es la suma de la lista.
 - Orden: de la que más (planeado en Planeado, real en Real) a la que menos, empates por nombre.
 - Cada fila: real de asignado y estado (`utils/estadoTextos.ts`: DENTRO, EN_RIESGO, EXCEDIDO, SIN_PRESUPUESTO,
-  META_CUMPLIDA, META_INCUMPLIDA, EN_CURSO) → `Categoria`.
+  META_CUMPLIDA, META_INCUMPLIDA, EN_CURSO, SIN_META) → `Categoria`.
 - **Presupuestar otra categoría** (hoja con categorías; monto con `MontoModal` → `/budget-allocation/save`) y
   **Copiar el presupuesto del periodo anterior** (`/budget-allocation/copy-previous`). Se puede presupuestar una
   categoría que ya tiene gastos. Botón a la derecha del encabezado → `Cierre`.

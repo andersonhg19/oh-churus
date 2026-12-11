@@ -427,7 +427,10 @@ public class ScheduledMovementServiceImpl implements ScheduledMovementService {
         }
 
         List<Movement> futurasSinConfirmar = generadas.stream()
-                /* Lo liberado no se borra: es el registro de que esa vez no se pago. */
+                /* Lo liberado no se borra: es el registro de que esa vez no se pago.
+                   Lo omitido (borrado = inactivo) tampoco: si se borraba, el
+                   calendario nuevo lo volvia a pedir. Se re-clava abajo. */
+                .filter(m -> Boolean.TRUE.equals(m.getActive()))
                 .filter(m -> !Boolean.TRUE.equals(m.getConfirmed()) && m.getReleasedAmount() == null
                         && m.getDate() != null && !m.getDate().isBefore(hoy))
                 .collect(Collectors.toList());

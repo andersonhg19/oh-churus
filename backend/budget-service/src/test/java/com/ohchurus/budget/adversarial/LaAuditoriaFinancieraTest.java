@@ -107,6 +107,24 @@ class LaAuditoriaFinancieraTest extends EscenarioFinanciero {
         assertThat(prestamo(deudas(ANDY, hoy()), credito).path("remainingInstallments").asInt()).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("adelantar una cuota de una deuda que se paga con el ahorro: sale del ahorro, y sin saldo no se adelanta")
+    void adelantarConElAhorro() throws Exception {
+        LocalDate ancla = hoy().withDayOfMonth(1).plusMonths(1).withDayOfMonth(5);
+        Long credito = programar(ANDY, programado("Credito", deuda, "400000", "MONTHLY", ancla, 5, "PAYMENT",
+                "\"durationMonths\":3,\"fundedFromCategoryId\":" + ahorro));
+
+        JsonNode sinSaldo = pedir(ANDY, "/v1/debts/advance/" + credito, null);
+        assertThat(sinSaldo.path("correct").asBoolean()).as("el ahorro esta vacio").isFalse();
+        assertThat(vivosDe(credito)).as("no se adelanto nada").isEmpty();
+
+        mov(ANDY, ahorro, "500000", hoy(), true);
+        JsonNode r = pedir(ANDY, "/v1/debts/advance/" + credito, null);
+        assertThat(r.path("correct").asBoolean()).as(r.toString()).isTrue();
+        Movement adelantada = movimientos.findById(r.path("object").path("movementId").asLong()).orElseThrow();
+        assertThat(adelantada.getFundedFromCategoryId()).as("la cuota sale del ahorro, no del sueldo").isEqualTo(ahorro);
+    }
+
     // ------------------------------------------------------------ deudas
 
     @Test

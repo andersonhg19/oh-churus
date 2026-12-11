@@ -113,12 +113,12 @@ public class MovementServiceImpl implements MovementService {
         if (fueraDeRango != null) return fueraDeRango;
         ResultDTO programadoAjeno = validarProgramado(dto.getScheduledMovementId());
         if (programadoAjeno != null) return programadoAjeno;
-        ResultDTO origenInvalido = validarOrigen(dto.getFundedFromCategoryId(), dto.getCategoryId());
+        ResultDTO origenInvalido = validarOrigen(dto.getFundedFromCategoryId(), dto.getCategoryId(), null);
         if (origenInvalido != null) return origenInvalido;
         ResultDTO noAlcanza = validarSaldoDelAhorro(origen(dto.getFundedFromCategoryId()), dto.getAmount(), null,
                 com.ohchurus.budget.util.SecurityUtils.getAuthenticatedUserId());
         if (noAlcanza != null) return noAlcanza;
-        ResultDTO tarjetaInvalida = validarTarjeta(dto.getCardId(), dto.getFundedFromCategoryId(), dto.getCategoryId());
+        ResultDTO tarjetaInvalida = validarTarjeta(dto.getCardId(), dto.getFundedFromCategoryId(), dto.getCategoryId(), null);
         if (tarjetaInvalida != null) return tarjetaInvalida;
 
         Long dueno = com.ohchurus.budget.util.SecurityUtils.getAuthenticatedUserId();
@@ -181,14 +181,18 @@ public class MovementServiceImpl implements MovementService {
             return new ResultDTO(false, "Category not found", 404);
         }
         Long origenPedido = dto.getFundedFromCategoryId() != null ? dto.getFundedFromCategoryId() : movement.getFundedFromCategoryId();
-        ResultDTO origenInvalido = validarOrigen(origenPedido, categoriaFinal);
+        /* Lo que el movimiento ya tenia no se vuelve a exigir como si fuera nuevo:
+           la pareja corrige la nota de una compra hecha con MI tarjeta o con MI
+           ahorro privado, o yo edito una compra de una tarjeta que ya borre.
+           Antes eso respondia "Card not found" y la compra no se podia editar. */
+        ResultDTO origenInvalido = validarOrigen(origenPedido, categoriaFinal, movement.getFundedFromCategoryId());
         if (origenInvalido != null) return origenInvalido;
         BigDecimal yaSalia = origen(origenPedido) != null && origen(origenPedido).equals(movement.getFundedFromCategoryId())
                 && Boolean.TRUE.equals(movement.getConfirmed()) ? movement.getAmount() : null;
         ResultDTO noAlcanza = validarSaldoDelAhorro(origen(origenPedido), dto.getAmount(), yaSalia, movement.getUserId());
         if (noAlcanza != null) return noAlcanza;
         Long tarjetaPedida = dto.getCardId() != null ? dto.getCardId() : movement.getCardId();
-        ResultDTO tarjetaInvalida = validarTarjeta(tarjetaPedida, origenPedido, categoriaFinal);
+        ResultDTO tarjetaInvalida = validarTarjeta(tarjetaPedida, origenPedido, categoriaFinal, movement.getCardId());
         if (tarjetaInvalida != null) return tarjetaInvalida;
         int cuotasActuales = movement.getInstallmentTotal() != null ? movement.getInstallmentTotal() : 1;
         if (dto.getInstallments() != null && dto.getInstallments() != cuotasActuales) {
@@ -248,7 +252,8 @@ public class MovementServiceImpl implements MovementService {
      * todos los meses): cada uno tiene su cuenta de ahorro, y es la misma cifra
      * que ve en su vista.
      */
-    private ResultDTO validarSaldoDelAhorro(Long ahorroId, java.math.BigDecimal monto, java.math.BigDecimal yaSalia, Long dueno) {
+    /* Paquete y no privado: adelantar una cuota (DeudasService) valida igual. */
+    ResultDTO validarSaldoDelAhorro(Long ahorroId, java.math.BigDecimal monto, java.math.BigDecimal yaSalia, Long dueno) {
         if (ahorroId == null || monto == null) return null;
         LocalDate siempre = LocalDate.of(9999, 12, 31);
         java.math.BigDecimal saldo = java.math.BigDecimal.ZERO;
@@ -277,7 +282,7 @@ public class MovementServiceImpl implements MovementService {
      * compra a la tarjeta de la pareja), solo para gastos, y no a la vez que
      * "pagado con el ahorro": la plata sale de un sitio o del otro.
      */
-    private ResultDTO validarTarjeta(Long pedida, Long ahorro, Long categoriaDelGasto) {
+    private ResultDTO validarTarjeta(Long pedida, Long ahorro, Long categoriaDelGasto, Long laQueYaTenia) {
         Long t = idONulo(pedida);
         if (t == null) return null;
         if (origen(ahorro) != null) {
@@ -285,7 +290,7 @@ public class MovementServiceImpl implements MovementService {
         }
         Optional<com.ohchurus.budget.entity.Card> tarjeta = tarjetas.findByIdAndActiveTrue(t)
                 .filter(c -> acceso.esMio(c.getUserId()));
-        if (tarjeta.isEmpty()) {
+        if (tarjeta.isEmpty() && !t.equals(laQueYaTenia)) {
             return new ResultDTO(false, "Card not found", 404);
         }
         Optional<Category> delGasto = categoryRepository.findByIdAndActiveTrue(categoriaDelGasto);
@@ -355,15 +360,16 @@ public class MovementServiceImpl implements MovementService {
      * debe ser una categoria de gasto que yo vea, distinta de la del gasto (el
      * ahorro no se paga con el ahorro), y el movimiento debe ser un gasto.
      */
-    private ResultDTO validarOrigen(Long pedido, Long categoriaDelGasto) {
+    private ResultDTO validarOrigen(Long pedido, Long categoriaDelGasto, Long elQueYaTenia) {
         Long o = origen(pedido);
         if (o == null) return null;
         if (o.equals(categoriaDelGasto)) {
             return new ResultDTO(false, "El ahorro no se paga con el mismo ahorro", 400);
         }
         Optional<com.ohchurus.budget.entity.Category> ahorro = categoryRepository.findByIdAndActiveTrue(o)
-                .filter(acceso::puedeVerCategoria);
-        if (ahorro.isEmpty() || ahorro.get().getType() != com.ohchurus.budget.enums.CategoryType.EXPENSE) {
+                .filter(c -> o.equals(elQueYaTenia) || acceso.puedeVerCategoria(c));
+        if ((ahorro.isEmpty() && !o.equals(elQueYaTenia))
+                || (ahorro.isPresent() && ahorro.get().getType() != com.ohchurus.budget.enums.CategoryType.EXPENSE)) {
             return new ResultDTO(false, "Savings category not found", 404);
         }
         Optional<com.ohchurus.budget.entity.Category> delGasto = categoryRepository.findByIdAndActiveTrue(categoriaDelGasto);

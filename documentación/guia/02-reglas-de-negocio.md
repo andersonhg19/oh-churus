@@ -129,6 +129,9 @@ Confirmado/no confirmado **no** está en `Computables`: cada cálculo elige
 3. Si trae `scheduledMovementId`, el programado debe ser visible (`validarProgramado`).
 4. Ahorro de origen válido (`validarOrigen`) y con saldo suficiente (`validarSaldoDelAhorro`).
 5. Tarjeta válida (`validarTarjeta`): **mía**, activa, y la categoría debe ser EXPENSE.
+   Al editar, la tarjeta o el ahorro que el movimiento **ya tenía** no se vuelven a
+   exigir como míos ni activos (la pareja corrige la nota de una compra hecha con mi
+   tarjeta, o edito una compra de una tarjeta ya borrada); ponerle uno **nuevo** sí.
 6. Al editar: no se puede mover un gasto de la pareja a **mi** categoría privada (404).
 7. Al editar: no se cambian las cuotas (400 "borra la compra y anótala de nuevo").
 8. Al editar: `scheduledMovementId` nulo no desengancha (solo se cambia si llega valor).
@@ -588,7 +591,9 @@ Notas:
 `adelantarCuota(yo, programadoId)` (`/v1/debts/advance/{id}`): paga **hoy** la
 **última** cuota que falta (no PAGADO ni LIBERADO). Si su pendiente existe se
 confirma con fecha de hoy; si no, se crea confirmado con la clave de esa última
-ocurrencia. Cuenta como gasto de este mes y la deuda termina antes.
+ocurrencia. Cuenta como gasto de este mes y la deuda termina antes. Si la deuda
+se paga con un ahorro (ola 7.9), la cuota adelantada también sale de él
+(`fundedFromCategoryId`) y se valida su saldo, como al confirmar.
 
 ---
 
@@ -619,7 +624,7 @@ ocurrencia. Cuenta como gasto de este mes y la deuda termina antes.
 ### 9.3 Hogar
 
 `HouseholdServiceImpl`:
-- Crear: quien crea es `OWNER`.
+- Crear: quien crea es `OWNER`. Quien ya está en un hogar activo no puede crear otro (400, una persona = un hogar).
 - Invitar (`InvitacionesAlHogarService`): solo el OWNER, por **correo** o con un **código** (`XXXX-XXXX`, un uso, 7 días, guardado como hash). **Nadie entra sin aceptar**: la invitación queda pendiente y la persona la acepta o rechaza desde su pantalla de Hogar, o pega el código. Aceptar exige no estar ya en un hogar activo (una persona = un hogar). Invitar responde lo mismo exista o no el correo. 5 códigos fallidos en 15 min → 429.
 - Borrar la cuenta (`BorradoDeCuentaService` en auth + `BorradoDeDatosService` en budget): contraseña + escribir `BORRAR`; solo si `BORRAR_CUENTA_HABILITADO`. Nunca afecta a la otra persona:
   - Si el hogar tiene más miembros, **lo común pasa al heredero** (el OWNER, o el miembro más antiguo, que queda OWNER): categorías del hogar creadas por quien se va, sus programados, pendientes y asignaciones en ellas. Lo ya confirmado en categorías del hogar **se conserva** (es historia común). Donde era "quien paga", queda vacío.

@@ -25,6 +25,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("Adversarial · responsables de pago, reasignar y editar programados ya confirmados")
 class ResponsablesYEdicionesTest extends EscenarioFinanciero {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    com.ohchurus.budget.repository.CardRepository tarjetas;
+
     Long casa;
     LocalDate h, ini, finP;
 
@@ -186,6 +189,23 @@ class ResponsablesYEdicionesTest extends EscenarioFinanciero {
     }
 
     @Test
+    @DisplayName("cambiar el dia de cobro no resucita un pendiente que se habia omitido (borrar = omitir)")
+    void cambiarElDiaNoResucitaLoOmitido() throws Exception {
+        Long g = programar(ANDY, gimnasio(null, "150000", ini, 27, null));
+        generar(ANDY, CORTE);
+        Movement omitido = elPendienteDelPeriodo(g);
+        ok(pedir(ANDY, "/v1/movements/delete/" + omitido.getId(), null));
+        assertThat(pendientesDe(g)).as("omitido: ya no se pide").isEmpty();
+
+        ok(pedir(ANDY, "/v1/scheduled/save", gimnasio(g, "150000", ini, 20, "\"budgetStartDay\":28")));
+        generar(ANDY, CORTE);
+
+        assertThat(vivosDe(g).stream().filter(m -> !m.getDate().isBefore(ini) && !m.getDate().isAfter(finP)))
+                .as("lo omitido este periodo sigue omitido con el dia nuevo").isEmpty();
+        assertThat(movimientos.findById(omitido.getId())).as("el omitido no se borra: es el registro").isPresent();
+    }
+
+    @Test
     @DisplayName("acortar una deuda a 1 cuota tras pagar la primera: no quedan pendientes ni vuelven a generarse")
     void acortarLaDuracion() throws Exception {
         Long g = programar(ANDY, gimnasio(null, "150000", ini.minusMonths(1), 27, "\"durationMonths\":6"));
@@ -196,6 +216,55 @@ class ResponsablesYEdicionesTest extends EscenarioFinanciero {
         generar(ANDY, CORTE);
         assertThat(pendientesDe(g)).isEmpty();
         assertThat(itemsDe(hogarEn(ANDY, h), g)).isEmpty();
+    }
+
+    // ------------------------------------------- editar compras con tarjeta
+
+    private String compra(Long id, String nota, Long tarjeta) {
+        return "{" + (id != null ? "\"id\":" + id + "," : "") + "\"categoryId\":" + casa
+                + ",\"amount\":80000,\"date\":\"" + h + "\",\"description\":\"" + nota + "\""
+                + (tarjeta != null ? ",\"cardId\":" + tarjeta : "") + "}";
+    }
+
+    @Test
+    @DisplayName("la pareja corrige la nota de una compra comun hecha con mi tarjeta (antes: Card not found)")
+    void laParejaEditaUnaCompraConMiTarjeta() throws Exception {
+        Long visa = ok(pedir(ANDY, "/v1/cards/save", "{\"name\":\"Visa\"}")).path("id").asLong();
+        Long id = ok(pedir(ANDY, "/v1/movements/save", compra(null, "Mercado", visa))).path("id").asLong();
+
+        ok(pedir(SAMY, "/v1/movements/save", compra(id, "Mercado y aseo", visa)));
+
+        Movement m = movimientos.findById(id).orElseThrow();
+        assertThat(m.getDescription()).isEqualTo("Mercado y aseo");
+        assertThat(m.getCardId()).as("sigue siendo la compra con la tarjeta de Andy").isEqualTo(visa);
+        assertThat(m.getUserId()).isEqualTo(ANDY);
+    }
+
+    @Test
+    @DisplayName("lo que no cambia no se re-exige, pero la pareja sigue sin poder cargarle algo nuevo a mi tarjeta")
+    void laTarjetaAjenaSigueCerrada() throws Exception {
+        Long visa = ok(pedir(ANDY, "/v1/cards/save", "{\"name\":\"Visa\"}")).path("id").asLong();
+        Long suyo = ok(pedir(SAMY, "/v1/movements/save", compra(null, "Cena", null))).path("id").asLong();
+
+        assertThat(pedir(SAMY, "/v1/movements/save", compra(null, "Zapatos", visa)).path("correct").asBoolean())
+                .as("anotar con la tarjeta de Andy").isFalse();
+        assertThat(pedir(SAMY, "/v1/movements/save", compra(suyo, "Cena", visa)).path("correct").asBoolean())
+                .as("ponerle la tarjeta de Andy a un gasto que no la tenia").isFalse();
+        assertThat(movimientos.findById(suyo).orElseThrow().getCardId()).isNull();
+    }
+
+    @Test
+    @DisplayName("una compra de una tarjeta ya borrada se puede seguir editando")
+    void editarUnaCompraDeTarjetaBorrada() throws Exception {
+        Long visa = ok(pedir(ANDY, "/v1/cards/save", "{\"name\":\"Visa\"}")).path("id").asLong();
+        Long id = ok(pedir(ANDY, "/v1/movements/save", compra(null, "Mercado", visa))).path("id").asLong();
+        com.ohchurus.budget.entity.Card t = tarjetas.findById(visa).orElseThrow();
+        t.setActive(false);
+        tarjetas.save(t);
+
+        ok(pedir(ANDY, "/v1/movements/save", compra(id, "Mercado de la quincena", visa)));
+
+        assertThat(movimientos.findById(id).orElseThrow().getDescription()).isEqualTo("Mercado de la quincena");
     }
 
     // ---------------------------------------------------- confirmar varios

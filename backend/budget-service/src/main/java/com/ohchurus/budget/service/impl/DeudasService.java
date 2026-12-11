@@ -43,11 +43,13 @@ public class DeudasService {
     private final PlanFinancieroService plan;
     private final ControlAcceso acceso;
     private final CardPaymentRepository pagos;
+    private final MovementServiceImpl movimientosConReglas;
 
     public DeudasService(CardRepository tarjetas, MovementRepository movimientos, CategoryRepository categorias,
                          HouseholdServiceImpl hogares, PlanFinancieroService plan, ControlAcceso acceso,
-                         CardPaymentRepository pagos) {
+                         CardPaymentRepository pagos, MovementServiceImpl movimientosConReglas) {
         this.pagos = pagos;
+        this.movimientosConReglas = movimientosConReglas;
         this.tarjetas = tarjetas;
         this.movimientos = movimientos;
         this.categorias = categorias;
@@ -203,17 +205,32 @@ public class DeudasService {
                 .stream().filter(f -> !"PAGADO".equals(f.estado()) && !"LIBERADO".equals(f.estado())).toList();
         if (faltan.isEmpty()) return new ResultDTO(false, "Ya no quedan cuotas por pagar", 400);
         PlanFinancieroService.Fecha ultima = faltan.get(faltan.size() - 1);
+        /* Si la deuda se paga con un ahorro (ola 7.9), la cuota adelantada
+           tambien sale de el: antes se creaba sin fondo y contaba como gasto
+           del sueldo, y no se miraba si el ahorro alcanzaba (QA, dic. 2026). */
         Movement m;
         if (ultima.movimientoId() != null) {
             m = movimientos.findById(ultima.movimientoId()).orElseThrow();
+            if (m.getFundedFromCategoryId() != null && !Boolean.TRUE.equals(m.getConfirmed())) {
+                ResultDTO noAlcanza = movimientosConReglas.validarSaldoDelAhorro(
+                        m.getFundedFromCategoryId(), m.getAmount(), null, m.getUserId());
+                if (noAlcanza != null) return noAlcanza;
+            }
             m.setDate(hoy);
             m.setConfirmed(true);
         } else {
+            Long fondo = linea.p().getFundedFromCategoryId();
+            BigDecimal cuota = linea.p().getAmount() != null ? linea.p().getAmount() : BigDecimal.ZERO;
+            if (fondo != null) {
+                ResultDTO noAlcanza = movimientosConReglas.validarSaldoDelAhorro(fondo, cuota, null, yo);
+                if (noAlcanza != null) return noAlcanza;
+            }
             m = Movement.builder()
                     .userId(yo)
                     .categoryId(linea.p().getCategoryId())
                     .date(hoy)
-                    .amount(linea.p().getAmount() != null ? linea.p().getAmount() : BigDecimal.ZERO)
+                    .amount(cuota)
+                    .fundedFromCategoryId(fondo)
                     .description(linea.p().getName() + " (cuota adelantada)")
                     .scheduledMovementId(linea.p().getId())
                     .periodStart(ultima.clave())

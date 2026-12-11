@@ -84,6 +84,11 @@ services:
     mem_limit: 384m
     environment:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -Xss512k -XX:+UseSerialGC"
+      # Origenes web que pueden llamar a la API desde un navegador (CORS),
+      # separados por comas. Sin definir: localhost y *.ts.net (lo de hoy).
+      # Definida pero vacia: ningun otro origen (web y API en el mismo origen).
+      # La instancia publica pone solo su dominio. Ver CorsDelGateway.
+      CORS_ORIGENES: ${CORS_ORIGENES-http://localhost:[*],http://127.0.0.1:[*],https://*.ts.net:[*]}
     networks:
       - oh-churus-network
 
@@ -120,6 +125,16 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+      # Swagger UI y /v3/api-docs: cerrados salvo SWAGGER_HABILITADO=true.
+      SWAGGER_HABILITADO: ${SWAGGER_HABILITADO:-false}
+      # Freno a login, registro y "olvide mi contrasena" (FrenoDeEntradaPublica).
+      # PROXIES_DE_CONFIANZA: 1 = solo el gateway; 2 si hay otro proxy delante
+      # (Tailscale serve, Caddy) para frenar por la IP del telefono.
+      FRENO_PROXIES_DE_CONFIANZA: ${FRENO_PROXIES_DE_CONFIANZA:-1}
+      FRENO_LOGINS_FALLIDOS_POR_IP: ${FRENO_LOGINS_FALLIDOS_POR_IP:-30}
+      FRENO_REGISTROS_POR_IP: ${FRENO_REGISTROS_POR_IP:-10}
+      FRENO_OLVIDOS_POR_IP: ${FRENO_OLVIDOS_POR_IP:-10}
+      FRENO_POR_CORREO: ${FRENO_POR_CORREO:-5}
     mem_limit: 448m
     networks:
       - oh-churus-network
@@ -147,6 +162,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD en el .env}
       SECRET: ${SECRET:?definir SECRET en el .env (32 bytes o mas)}
+      SWAGGER_HABILITADO: ${SWAGGER_HABILITADO:-false}
     mem_limit: 512m
     networks:
       - oh-churus-network

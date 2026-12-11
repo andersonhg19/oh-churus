@@ -28,11 +28,15 @@ public class JWTAuthorizationFilter extends OncePerRequestFilter {
     private static final String AUTHORIZATION = "Authorization";
     private static final String CLAIM_USER_ID = "userId";
     private static final String CLAIM_ROLES = "roles";
+    /** La version de las sesiones con la que se firmo el token (V11). */
+    public static final String CLAIM_VERSION = "ver";
 
     private final SecParams secParams;
+    private final SesionesVigentes sesiones;
 
-    public JWTAuthorizationFilter(SecParams secParams) {
+    public JWTAuthorizationFilter(SecParams secParams, SesionesVigentes sesiones) {
         this.secParams = secParams;
+        this.sesiones = sesiones;
     }
 
     @Override
@@ -75,6 +79,14 @@ public class JWTAuthorizationFilter extends OncePerRequestFilter {
                y SecurityUtils lo reparte al resto del servicio. */
             Long userId = decodedJWT.getClaim(CLAIM_USER_ID).asLong();
             authentication.setDetails(userId);
+
+            /* Firmado y sin caducar no basta: el token pudo quedar revocado
+               (contrasena cambiada o recuperada, cuenta borrada o
+               desactivada). Se responde igual que a un token caducado, y la
+               app vuelve a la pantalla de entrar. */
+            if (!sesiones.esVigente(userId, decodedJWT.getClaim(CLAIM_VERSION).asInt())) {
+                throw new JWTVerificationException("Sesion revocada");
+            }
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
         } catch (JWTVerificationException e) {

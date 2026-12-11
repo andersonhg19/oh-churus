@@ -2,6 +2,7 @@ package com.ohchurus.budget.security;
 
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
+import com.ohchurus.budget.client.VigenciaDeSesiones;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -34,12 +35,17 @@ class JWTAuthorizationFilterTest {
     @Mock
     private FilterChain filterChain;
 
+    @Mock
+    private VigenciaDeSesiones vigencia;
+
     private JWTAuthorizationFilter filter;
 
     @BeforeEach
     void setUp() {
-        filter = new JWTAuthorizationFilter(secParams);
+        filter = new JWTAuthorizationFilter(secParams, vigencia);
         SecurityContextHolder.clearContext();
+        /* Salvo en la prueba de revocacion, auth-service dice que vale. */
+        lenient().when(vigencia.sigueVigente(anyString())).thenReturn(true);
     }
 
     @Test
@@ -187,5 +193,28 @@ class JWTAuthorizationFilterTest {
         filter.doFilterInternal(request, response, filterChain);
 
         assertEquals(77L, SecurityContextHolder.getContext().getAuthentication().getDetails());
+    }
+
+    @Test
+    @DisplayName("un token que auth-service revoco recibe 401 aunque la firma sea buena")
+    void tokenRevocado() throws Exception {
+        PrintWriter writer = mock(PrintWriter.class);
+        String secret = "test-secret-key";
+        String token = JWT.create()
+                .withSubject("test@ohchurus.com")
+                .withClaim("userId", 77L)
+                .withExpiresAt(new Date(System.currentTimeMillis() + 3600000))
+                .sign(Algorithm.HMAC256(secret));
+
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(secParams.getSecret()).thenReturn(secret);
+        when(response.getWriter()).thenReturn(writer);
+        when(vigencia.sigueVigente(token)).thenReturn(false);
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(response).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        verify(filterChain, never()).doFilter(request, response);
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 }

@@ -973,6 +973,26 @@
         ]
       }
     },
+    "/v1/auth/sesion" : {
+      "post" : {
+        "operationId" : "sesionVigente",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "authentication-controller"
+        ]
+      }
+    },
     "/v1/menu/mine" : {
       "post" : {
         "operationId" : "miMenu",

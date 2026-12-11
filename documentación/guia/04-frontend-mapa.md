@@ -59,9 +59,18 @@ npm run web            # expo start --web   (también: npm start, npm run androi
 
 Dos etapas:
 1. `node:20-alpine` builder: `npm ci --legacy-peer-deps`, `COPY . .`, `ARG/ENV EXPO_PUBLIC_API_URL` (por defecto
-   `http://localhost:8820`) y `npx expo export --platform web` → genera `dist/`.
+   `http://localhost:8820`) y `npx expo export --platform web` → genera `dist/`. Después
+   `node scripts/cabeceras-web.js serve.json dist/serve.json` escribe el `serve.json` final con la
+   **Content-Security-Policy**, que necesita el origen de la API (`connect-src`) y por eso se calcula al construir.
 2. `node:20-alpine` runtime: `npm install -g serve`, copia `dist/`, `EXPOSE 3000`, `CMD serve -s dist -l 3000`
    (`-s` = modo SPA: toda ruta desconocida devuelve `index.html`, necesario para las rutas legibles de §2.3).
+
+**Cabeceras de la web** (`serve.json` + `scripts/cabeceras-web.js`): `Cache-Control`, `X-Content-Type-Options: nosniff`,
+`X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Permissions-Policy` (sin cámara, micrófono, ubicación ni pagos)
+y la CSP: `script-src 'self'` (sin scripts en línea ni `eval`), `style-src 'self' 'unsafe-inline'` (react-native-web
+crea `<style>` al vuelo), `img-src`/`font-src` con `data:`, `connect-src 'self' <origen de la API>`,
+`frame-ancestors 'none'`. Si algún día la web carga algo de otro dominio (fuentes, analítica), hay que añadirlo aquí o
+el navegador lo bloqueará. Lo vigila `src/__tests__/LaWebLlevaCabecerasDeSeguridad.test.ts`.
 
 En `docker-compose.yml` (raíz) el servicio `frontend` pasa `EXPO_PUBLIC_API_URL: ${API_URL:-<ip-de-la-LAN>:8820}`
 y publica `3000:3000`. Para otro entorno, define `API_URL` al construir; no copies a la documentación la IP que
@@ -452,7 +461,8 @@ Todos usan la instancia `api` (axios) y **todas las llamadas son `POST`**. Devue
 
 | Archivo | Funciones → endpoint |
 |---|---|
-| `api.ts` | Instancia axios (`timeout 15000`). Interceptor de request: `Authorization: Bearer <token>` de AsyncStorage `@oh_churus_token`. Interceptor de response: traduce al español los `message` de `correct:false` (`utils/mensajes.ts::enEspanol`); en error, **401 → cerrar sesión ('EXPIRADA')**, **403 sin token → cerrar ('SIN_SESION')**, 403 con token (admin) no cierra; login/register exentos. `registrarCierreDeSesion(fn)` lo registra AuthContext. |
+| `api.ts` | Instancia axios (`timeout 15000`). Interceptor de request: `Authorization: Bearer <token>` leído con `almacenDeSesion.leerToken()`. Interceptor de response: traduce al español los `message` de `correct:false` (`utils/mensajes.ts::enEspanol`); en error, **401 → cerrar sesión ('EXPIRADA')**, **403 sin token → cerrar ('SIN_SESION')**, 403 con token (admin) no cierra; login/register exentos. `registrarCierreDeSesion(fn)` lo registra AuthContext. |
+| `almacenDeSesion.ts` | Dónde vive el token: en **web**, AsyncStorage `@oh_churus_token` (como siempre); en **Android/iOS**, `expo-secure-store` (Keychain/Keystore) con la clave `oh_churus_token` (SecureStore no admite `@`). Si el teléfono no tiene almacén seguro, AsyncStorage. Un token viejo de AsyncStorage se muda solo la primera vez. `leerToken`, `guardarToken`, `borrarToken`. En Jest `expo-secure-store` está mockeado como "no disponible" (`jest.setup.js`). |
 | `authService.ts` | `login` → `AUTH/auth/login`; `register` → `AUTH/auth/register`; `getUser(id)` → `AUTH/users/get/{id}`; `updateUser` → `AUTH/users/save`; `capacidades`, `olvideMiClave`, `restablecerClave`, `verificarCorreo` → `AUTH/auth/...`; `enviarVerificacion`, `borrarMiCuenta` → `AUTH/users/...` |
 | `adminService.ts` | `adminService`: `usuarios` → `admin/users/all`; `usuario(id)` → `admin/users/get/{id}`; `crearUsuario` → `admin/users/save`; `fijarRoles` → `admin/users/{id}/roles`; `cambiarActivacion` → `admin/users/{id}/{activate|deactivate}`; `roles` → `admin/roles/all`; `guardarRol` → `admin/roles/save`; `desactivarRol` → `admin/roles/delete/{id}`; `modulos` → `admin/modules/all`; `permisosDeRol` → `admin/permissions/{role}`; `guardarPermiso` → `admin/permissions/save`; `auditoria` → `admin/audit/all`. `menuService.mio` → `AUTH/menu/mine`. `preferenciasService`: `mias` → `AUTH/preferences/mine`; `configuracion` → `AUTH/admin/config/all`; `guardarAjuste` → `AUTH/admin/config/save` |
 | `budgetAllocationService.ts` | `save`, `list`, `copyPrevious` (`copy-previous`), `delete/{id}` → `BUDGET/budget-allocation/...` |
@@ -478,8 +488,8 @@ Funciones de service **sin uso en pantallas**: `adminService.usuario`, `adminSer
 
 | Contexto | Qué guarda / expone |
 |---|---|
-| `ThemeContext` | `{ colors, isDark, toggleTheme }`. Empieza **oscuro**; persiste en AsyncStorage `@oh_churus_theme` (`'dark'|'light'`). `colors` = `darkColors` o `lightColors` (`theme/colors.ts`). |
-| `AuthContext` | `{ user, token, loading, isAuthenticated, esAdmin, login, register, logout, updateUser, avisoDeSesion, limpiarAvisoDeSesion }`. Guarda `@oh_churus_token` y `@oh_churus_user`. Al arrancar restaura la sesión y refresca el usuario (`budgetStartDay`); un 401 ahí borra la sesión. Registra el cierre automático en `api.ts`. Con token pide `preferenciasService.mias()` una vez y llama `configurarFormatoDeMoneda`. `esAdmin = roles.includes('ADMIN')` (**solo para pintar**). |
+| `ThemeContext` | `{ colors, isDark, toggleTheme }`. Sin elección guardada **sigue al sistema** (`hooks/useTemaDelSistema`, `useColorScheme`; si el sistema no dice nada, oscuro); en cuanto se toca el interruptor manda la elección, guardada en AsyncStorage `@oh_churus_theme` (`'dark'|'light'`). `app.json` tiene `userInterfaceStyle: automatic` para que el nativo informe el tema. `colors` = `darkColors` o `lightColors` (`theme/colors.ts`). |
+| `AuthContext` | `{ user, token, loading, isAuthenticated, esAdmin, login, register, logout, updateUser, avisoDeSesion, limpiarAvisoDeSesion }`. Guarda el token con `almacenDeSesion` (cifrado en el teléfono) y `@oh_churus_user` en AsyncStorage. Al arrancar restaura la sesión y refresca el usuario (`budgetStartDay`); un 401 ahí borra la sesión. Registra el cierre automático en `api.ts`. Con token pide `preferenciasService.mias()` una vez y llama `configurarFormatoDeMoneda`. `esAdmin = roles.includes('ADMIN')` (**solo para pintar**). |
 | `AlcanceContext` (modo personal / hogar) | `{ alcance, setAlcance, miembros, nombreDe, etiquetaAlcance, corte, periodo{inicio,fin}, anterior, siguiente, puedeSeguir, irAHoy, recargarMiembros }`. `alcance` = `{tipo:'HOGAR'}` o `{tipo:'PERSONA', userId}`; **al entrar se ve lo propio** (la persona logueada). `corte = user.budgetStartDay || 1`; el periodo se recalcula si cambia el corte y **al volver a primer plano** (`AppState`): si pasó el día de corte y la persona miraba el periodo vigente, se la lleva al nuevo; si revisaba otro, se queda. Máximo 3 periodos al futuro. Miembros desde `householdService.getByUser`. `useAlcance()` lanza fuera del proveedor; `useAlcanceOpcional()` no. |
 | `ToastContext` | `showToast(tipo, título, detalle)` / `hideToast`; tipos `success|error|warning|info`. Lo pinta `organisms/ToastContainer`. En pruebas está mockeado globalmente (`globalThis.__mockShowToast`). |
 

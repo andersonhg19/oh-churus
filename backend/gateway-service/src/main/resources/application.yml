@@ -7,24 +7,15 @@ spring:
   cloud:
     discovery:
       enabled: true
-    gateway:
-      globalCors:
-        corsConfigurations:
-          '[/**]':
-            allowedOriginPatterns:
-              - "*"
-            allowedHeaders:
-              - "*"
-            exposedHeaders:
-              - "*"
-            allowedMethods:
-              - GET
-              - POST
-              - PUT
-              - DELETE
-              - OPTIONS
-            allowCredentials: true
-            maxAge: 3600
+    # CORS ya no se configura aqui (antes: "*" con credenciales). Vive en
+    # com.ohchurus.gateway.seguridad.CorsDelGateway y lo decide CORS_ORIGENES.
+
+app:
+  cors:
+    # Origenes web que pueden llamar a la API desde un navegador, separados por
+    # comas. Sin definir: el valor por defecto de CorsDelGateway (localhost y
+    # *.ts.net). La instancia publica pone aqui solo su dominio.
+    origenes: "${CORS_ORIGENES:http://localhost:[*],http://127.0.0.1:[*],https://*.ts.net:[*]}"
 
 eureka:
   instance:

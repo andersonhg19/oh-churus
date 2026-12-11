@@ -48,6 +48,7 @@ class ContratoDeErroresTest {
     @MockBean private com.ohchurus.auth.config.CapacidadesDeLaInstalacion capacidades;
     @MockBean private com.ohchurus.auth.service.impl.RecuperacionDeCuentaService recuperacion;
     @MockBean private com.ohchurus.auth.service.impl.BorradoDeCuentaService borrado;
+    @MockBean private com.ohchurus.auth.security.FrenoDeEntradaPublica freno;
 
     private void exigeContrato(String ruta, String cuerpo, String pistaEsperada) throws Exception {
         mvc.perform(post(ruta).contentType(MediaType.APPLICATION_JSON).content(cuerpo))

@@ -134,6 +134,8 @@ public class BorradoDeCuentaService {
         u.setCurrency(null);
         u.setDecimalPlaces(null);
         u.setErasedAt(LocalDateTime.now());
+        /* Ningun token de esta cuenta vuelve a valer, ni aqui ni en budget. */
+        u.revocarSesiones();
         u.getRoles().clear();
         usuarios.save(u);
         tokens.borrarDe(u.getId());

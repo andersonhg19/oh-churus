@@ -9,6 +9,7 @@ import com.ohchurus.auth.entity.Role;
 import com.ohchurus.auth.entity.User;
 import com.ohchurus.auth.repository.UserRepository;
 import com.ohchurus.auth.security.DemasiadosIntentosException;
+import com.ohchurus.auth.security.JWTAuthorizationFilter;
 import com.ohchurus.auth.security.LimiteDeIntentosDeLogin;
 import com.ohchurus.auth.security.SecParams;
 import com.ohchurus.auth.service.AuthenticationService;
@@ -83,6 +84,11 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .withClaim("userId", user.getId())
                 .withClaim("name", user.getName())
                 .withArrayClaim("roles", roles.toArray(new String[0]))
+                /* La version de las sesiones: cambiar o recuperar la clave, o
+                   borrar la cuenta, la sube y este token deja de valer. */
+                .withClaim(JWTAuthorizationFilter.CLAIM_VERSION,
+                        user.getTokenVersion() == null ? 0 : user.getTokenVersion())
+                .withIssuedAt(new Date())
                 .withExpiresAt(new Date(System.currentTimeMillis() + secParams.getExpiredTime()))
                 .sign(Algorithm.HMAC256(secParams.getSecret()));
 

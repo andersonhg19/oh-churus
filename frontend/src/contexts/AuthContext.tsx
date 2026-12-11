@@ -3,7 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authService } from '../services/authService';
 import { preferenciasService } from '../services/adminService';
 import { configurarFormatoDeMoneda } from '../utils/format';
-import { TOKEN_KEY, registrarCierreDeSesion } from '../services/api';
+import { registrarCierreDeSesion } from '../services/api';
+import { leerToken, guardarToken, borrarToken } from '../services/almacenDeSesion';
 
 const USER_KEY = '@oh_churus_user';
 
@@ -83,7 +84,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const loadStoredAuth = async () => {
       try {
         const [storedToken, storedUser] = await Promise.all([
-          AsyncStorage.getItem(TOKEN_KEY),
+          leerToken(),
           AsyncStorage.getItem(USER_KEY),
         ]);
         if (storedToken && storedUser) {
@@ -115,7 +116,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                vacio como si se hubieran perdido los datos. */
             if (e?.response?.status === 401) {
               await Promise.all([
-                AsyncStorage.removeItem(TOKEN_KEY),
+                borrarToken(),
                 AsyncStorage.removeItem(USER_KEY),
               ]);
               setAvisoDeSesion(AVISO_SESION_EXPIRADA);
@@ -160,7 +161,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
          termino despues de salir): no se pinta el aviso en la entrada. */
       if (!tokenRef.current) return;
       tokenRef.current = null;
-      AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
+      borrarToken().catch(() => {});
       AsyncStorage.removeItem(USER_KEY).catch(() => {});
       setAvisoDeSesion(AVISO_SESION_EXPIRADA);
       setToken(null);
@@ -178,7 +179,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
     const authData = result.object;
     // Guardar token primero para que el interceptor lo use
-    await AsyncStorage.setItem(TOKEN_KEY, authData.token);
+    await guardarToken(authData.token);
     tokenRef.current = authData.token;
     setAvisoDeSesion(null);
     setToken(authData.token);
@@ -219,7 +220,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       roles: authData.roles ?? [],
     };
     await Promise.all([
-      AsyncStorage.setItem(TOKEN_KEY, authData.token),
+      guardarToken(authData.token),
       AsyncStorage.setItem(USER_KEY, JSON.stringify(userInfo)),
     ]);
     tokenRef.current = authData.token;
@@ -230,7 +231,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const logout = useCallback(async () => {
     await Promise.all([
-      AsyncStorage.removeItem(TOKEN_KEY),
+      borrarToken(),
       AsyncStorage.removeItem(USER_KEY),
     ]);
     tokenRef.current = null;

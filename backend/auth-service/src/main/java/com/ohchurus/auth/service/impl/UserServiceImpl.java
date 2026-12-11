@@ -174,6 +174,9 @@ public class UserServiceImpl implements UserService {
 
         if (cambiaClave) {
             user.setPassword(passwordEncoder.encode(dto.getPassword()));
+            /* Con la clave nueva, las sesiones abiertas con la vieja (tambien
+               esta) dejan de valer: si alguien te la robo, queda fuera. */
+            user.revocarSesiones();
         }
 
         User saved = userRepository.save(user);

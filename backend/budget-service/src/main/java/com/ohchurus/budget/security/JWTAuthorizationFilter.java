@@ -5,6 +5,7 @@ import com.auth0.jwt.JWTVerifier;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import com.ohchurus.budget.client.VigenciaDeSesiones;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,9 +31,11 @@ public class JWTAuthorizationFilter extends OncePerRequestFilter {
     private static final String CLAIM_ROLES = "roles";
 
     private final SecParams secParams;
+    private final VigenciaDeSesiones vigencia;
 
-    public JWTAuthorizationFilter(SecParams secParams) {
+    public JWTAuthorizationFilter(SecParams secParams, VigenciaDeSesiones vigencia) {
         this.secParams = secParams;
+        this.vigencia = vigencia;
     }
 
     @Override
@@ -75,6 +78,13 @@ public class JWTAuthorizationFilter extends OncePerRequestFilter {
                y SecurityUtils lo reparte al resto del servicio. */
             Long userId = decodedJWT.getClaim(CLAIM_USER_ID).asLong();
             authentication.setDetails(userId);
+
+            /* Firmado y sin caducar no basta: auth-service pudo revocarlo
+               (contrasena cambiada o recuperada, cuenta borrada). Se responde
+               igual que a un token caducado. */
+            if (!vigencia.sigueVigente(token)) {
+                throw new JWTVerificationException("Sesion revocada");
+            }
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
         } catch (JWTVerificationException e) {

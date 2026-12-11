@@ -112,6 +112,16 @@ Exportar a Excel se queda.
   ajustado a los programados (lo que terminó sale, lo nuevo entra). Motivo: el
   1 de diciembre no apareció nada por confirmar y el periodo quedó sin
   presupuesto, porque ambas cosas dependían de botones.
+- **Solidez (dic. 2026, rama `solidez`)** (backend y web, sin cambio de
+  pantallas salvo el tema) — lo que hace falta publique o no en tiendas
+  (plan-a-tope T1-T5, T7): CORS por lista blanca y sin credenciales;
+  Swagger cerrado por defecto; freno por IP y por correo al login, al
+  registro y a "olvidé mi contraseña"; los JWT se **revocan** al cambiar o
+  recuperar la clave y al borrar la cuenta (auth V11, `token_version`); en el
+  teléfono el token va al almacén cifrado (`expo-secure-store`); cabeceras de
+  seguridad (CSP) en la web y en el gateway; el tema oscuro/claro sigue al
+  sistema mientras la persona no elija uno. Plan para despertar RLS en la
+  guía 03 §6.4 (no se hizo).
 
 ---
 
@@ -331,6 +341,35 @@ falta. No las borres ni las reutilices sin preguntar.
       lo común pasa a quien se queda, y la cuenta se anonimiza (no se borra la
       fila) para no romper referencias. Doble confirmación: contraseña y
       `BORRAR`. Reglas en la guía 02 (§9.3).
+25. **El token dura 10 días, pero ya se puede revocar** (dic. 2026).
+    - *Por qué:* la app se usa como web en el celular y casi a diario; un
+      token corto exige renovación silenciosa (refresh token guardado en el
+      navegador), que en la web vuelve a dejar un secreto de larga vida en
+      `localStorage` y añade otra pieza que puede fallar y sacar a la familia
+      de la app. Lo que faltaba de verdad era **poder anularlo**: ahora
+      cambiar o recuperar la contraseña y borrar o desactivar la cuenta suben
+      `token_version` y todos los tokens anteriores reciben 401 (auth al
+      instante; budget a más tardar en 1 minuto). Si algún día se quiere
+      acortar, `EXP_TIME` lo cambia sin código y el siguiente paso sería el
+      refresh token rotativo del plan-a-tope (T2).
+    - *Ojo:* cambiar la contraseña cierra **también** la sesión desde la que
+      se cambió (hay que volver a entrar con la nueva). Hoy la app no tiene
+      pantalla para cambiarla; solo la API.
+    - *Dónde:* `SesionesVigentes`, `VigenciaDeSesionesHttp`, `User.revocarSesiones`.
+26. **Seguro por defecto, sin romper la instalación de la familia** (dic. 2026).
+    - *Por qué:* el repo es público y la misma imagen sirve para la casa y
+      para una instancia pública. Los valores por defecto cierran lo que no
+      hace falta (Swagger, CORS a cualquiera, registro sin freno) pero dejan
+      funcionando lo de hoy: CORS acepta `localhost` y `*.ts.net` (la web de
+      la casa por Tailscale) sin escribir el nombre de la máquina en el repo.
+      La instancia pública fija sus valores en su `.env` (`CORS_ORIGENES`,
+      `FRENO_*`). Variables en la guía 03 §1.3 y §2.1.
+27. **El tema sigue al sistema hasta que la persona elige** (dic. 2026).
+    - *Por qué:* la app ya tenía tema claro y oscuro con un interruptor en
+      Ajustes, pero arrancaba siempre oscura. Ahora, sin elección guardada,
+      usa el del teléfono (o del navegador); en cuanto se toca el interruptor
+      manda esa elección, como antes. Quien ya lo había cambiado no nota nada.
+    - *Dónde:* `ThemeContext`, `app.json` (`userInterfaceStyle: automatic`).
 
 Además siguen vigentes las invariantes técnicas de las olas 1–4 (identidad del
 token, "no existe" en vez de "no puedes", Flyway con `validate`, guardarraíles de

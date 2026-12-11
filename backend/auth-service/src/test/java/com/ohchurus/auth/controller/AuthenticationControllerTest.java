@@ -56,9 +56,16 @@ class AuthenticationControllerTest {
     @MockBean
     private com.ohchurus.auth.service.impl.RecuperacionDeCuentaService recuperacion;
 
+    @MockBean
+    private com.ohchurus.auth.security.FrenoDeEntradaPublica freno;
+
     @org.junit.jupiter.api.BeforeEach
     void registroAbierto() {
         when(capacidades.registroAbierto()).thenReturn(true);
+        /* Sin frenar, salvo en las pruebas del freno. */
+        org.mockito.Mockito.lenient().when(freno.proxiesDeConfianza()).thenReturn(1);
+        org.mockito.Mockito.lenient().when(freno.registroPermitido(any(), any())).thenReturn(true);
+        org.mockito.Mockito.lenient().when(freno.olvidoPermitido(any(), any())).thenReturn(true);
     }
 
     @Test
@@ -228,5 +235,79 @@ class AuthenticationControllerTest {
                 .andExpect(jsonPath("$.correct").value(false))
                 .andExpect(jsonPath("$.message").value(
                         org.hamcrest.Matchers.containsString("'email'")));
+    }
+
+    // --- El freno (plan-a-tope T4) ------------------------------------------
+
+    @Test
+    @DisplayName("registro frenado: 429 y no se crea nada")
+    void registroFrenado() throws Exception {
+        when(freno.registroPermitido(any(), any())).thenReturn(false);
+
+        mockMvc.perform(post("/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Ana\",\"email\":\"ana@ohchurus.com\",\"password\":\"Password123!\","
+                                + "\"aceptaPrivacidad\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correct").value(false))
+                .andExpect(jsonPath("$.errorCode").value(429));
+
+        verify(userService, never()).register(any());
+    }
+
+    @Test
+    @DisplayName("con el registro cerrado ni siquiera se gasta un intento del freno")
+    void registroCerradoNoCuenta() throws Exception {
+        when(capacidades.registroAbierto()).thenReturn(false);
+
+        mockMvc.perform(post("/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Ana\",\"email\":\"ana@ohchurus.com\",\"password\":\"Password123!\","
+                                + "\"aceptaPrivacidad\":true}"))
+                .andExpect(jsonPath("$.errorCode").value(403));
+
+        verify(freno, never()).registroPermitido(any(), any());
+    }
+
+    @Test
+    @DisplayName("IP frenada en el login: 429 sin mirar siquiera la contrasena")
+    void loginFrenadoPorIp() throws Exception {
+        when(freno.loginBloqueado(any())).thenReturn(true);
+
+        mockMvc.perform(post("/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"ana@ohchurus.com\",\"password\":\"Password123!\"}"))
+                .andExpect(jsonPath("$.correct").value(false))
+                .andExpect(jsonPath("$.errorCode").value(429));
+
+        verify(authenticationService, never()).authenticate(any());
+    }
+
+    @Test
+    @DisplayName("un login fallido se anota contra la IP que vio el gateway")
+    void loginFallidoCuentaPorIp() throws Exception {
+        when(authenticationService.authenticate(any())).thenThrow(new BadCredentialsException("x"));
+
+        mockMvc.perform(post("/v1/auth/login")
+                        .header("X-Forwarded-For", "1.2.3.4, 100.64.0.10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"ana@ohchurus.com\",\"password\":\"mala1234\"}"))
+                .andExpect(jsonPath("$.errorCode").value(101));
+
+        verify(freno).loginFallido("100.64.0.10");
+    }
+
+    @Test
+    @DisplayName("olvide mi contrasena frenado: 429 y no sale ningun correo")
+    void olvidoFrenado() throws Exception {
+        when(freno.olvidoPermitido(any(), any())).thenReturn(false);
+
+        mockMvc.perform(post("/v1/auth/password/forgot")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"ana@ohchurus.com\"}"))
+                .andExpect(jsonPath("$.correct").value(false))
+                .andExpect(jsonPath("$.errorCode").value(429));
+
+        verify(recuperacion, never()).olvideMiClave(any());
     }
 }

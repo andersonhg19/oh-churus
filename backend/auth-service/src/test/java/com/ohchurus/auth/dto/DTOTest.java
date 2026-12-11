@@ -110,7 +110,7 @@ class DTOTest {
         assertNotNull(noArgs.getUpdatedAt());
 
         // AllArgs constructor
-        User allArgs = new User(3L, "All", "a@a.com", "p", 1, true, null, null, new java.util.HashSet<>(), null, null, null, null, null, null);
+        User allArgs = new User(3L, "All", "a@a.com", "p", 1, true, null, null, new java.util.HashSet<>(), null, null, null, 0, null, null, null);
         assertEquals(3L, allArgs.getId());
         assertEquals("All", allArgs.getName());
     }

@@ -99,6 +99,9 @@ public class RecuperacionDeCuentaService {
         }
         User user = u.get();
         user.setPassword(cifrador.encode(claveNueva));
+        /* Quien recupera la clave suele hacerlo porque la perdio o se la
+           robaron: ninguna sesion abierta con la anterior sigue valiendo. */
+        user.revocarSesiones();
         /* Si le llego el enlace a su correo, el correo es suyo. */
         if (user.getEmailVerifiedAt() == null) {
             user.setEmailVerifiedAt(LocalDateTime.now());

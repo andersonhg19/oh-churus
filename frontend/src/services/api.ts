@@ -1,8 +1,9 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig, AxiosResponse } from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { enEspanol } from '../utils/mensajes';
+import { CLAVE_TOKEN, leerToken } from './almacenDeSesion';
 
-const TOKEN_KEY = '@oh_churus_token';
+/** La clave del token en AsyncStorage (web). En el telefono va cifrado: ver almacenDeSesion. */
+const TOKEN_KEY = CLAVE_TOKEN;
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8820';
 
@@ -17,7 +18,7 @@ const api: AxiosInstance = axios.create({
 api.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     try {
-      const token = await AsyncStorage.getItem(TOKEN_KEY);
+      const token = await leerToken();
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
       }

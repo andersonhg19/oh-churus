@@ -1,0 +1,21 @@
+-- ============================================================================
+-- V11 — Revocar las sesiones abiertas
+-- ============================================================================
+--
+-- Un JWT vale hasta que caduca (10 dias) y no habia forma de anularlo: cambiar
+-- o recuperar la contrasena, o borrar la cuenta, dejaba vivos los tokens que
+-- ya se habian emitido. Si alguien te robo la sesion, cambiar la clave no lo
+-- echaba.
+--
+-- token_version es la "version" de las sesiones de cada persona. Cada token
+-- lleva firmada la version con la que se emitio (claim "ver"); cambiar o
+-- recuperar la contrasena y borrar la cuenta la suben en 1, y todo token con
+-- una version distinta deja de valer en auth-service y en budget-service.
+--
+-- Solo anade: una columna con DEFAULT 0. Las cuentas que ya existen quedan en
+-- 0, y los tokens emitidos antes de este cambio (que no traen "ver") se leen
+-- como 0: NADIE pierde la sesion al desplegar.
+-- (auth_db no tiene RLS: ver la nota de V10.)
+-- ============================================================================
+
+ALTER TABLE oc_auth_user ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;

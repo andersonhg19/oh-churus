@@ -10,6 +10,21 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   multiRemove: jest.fn(() => Promise.resolve()),
 }));
 
+// En las pruebas no hay Keychain/Keystore: el almacen seguro dice "no
+// disponible" y el token va a AsyncStorage (el mock de arriba), como en la web.
+// La eleccion entre uno y otro se prueba en almacenDeSesion.test.ts.
+jest.mock('expo-secure-store', () => ({
+  isAvailableAsync: jest.fn(() => Promise.resolve(false)),
+  getItemAsync: jest.fn(() => Promise.resolve(null)),
+  setItemAsync: jest.fn(() => Promise.resolve()),
+  deleteItemAsync: jest.fn(() => Promise.resolve()),
+}));
+
+// El tema del sistema: en las pruebas "no dice nada", asi que la app arranca
+// oscura como siempre y las pruebas de contraste miran el tema de siempre.
+// Seguir al sistema se prueba en ThemeContext.test.tsx.
+jest.mock('./src/hooks/useTemaDelSistema', () => ({ useTemaDelSistema: () => null }));
+
 // useToast is consumed by most screens. Stub it globally so component/screen
 // tests don't need to wrap everything in a ToastProvider. ToastProvider itself
 // is kept real (requireActual); the provider's own logic is exercised by its

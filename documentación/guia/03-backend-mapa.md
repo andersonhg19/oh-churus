@@ -22,7 +22,7 @@ Rutas abreviadas en este documento:
 | Servicio | Puerto | Context path | Base de datos | Qué hace |
 |---|---|---|---|---|
 | `discovery-service` | 8760 | — | — | Servidor Eureka (no se registra a sí mismo). |
-| `gateway-service` | 8820 | — | — | Spring Cloud Gateway (reactivo). Única puerta publicada hacia la red. CORS abierto (`allowedOriginPatterns: *`). |
+| `gateway-service` | 8820 | — | — | Spring Cloud Gateway (reactivo). Única puerta publicada hacia la red. CORS por lista blanca (`CORS_ORIGENES`, sin credenciales) y cabeceras de seguridad en toda respuesta (`GATEWAY/seguridad/`). |
 | `auth-service` | 8821 | `/oh-churus` | `auth_db` | Usuarios, login/registro, emisión del JWT, roles, módulos/páginas/permisos (menú), preferencias, auditoría. |
 | `budget-service` | 8823 | `/oh-churus` | `budget_db` | Todo lo financiero: categorías, movimientos, programados, presupuesto, hogar, tarjetas/deudas, plan, estado del periodo, Excel. |
 
@@ -61,21 +61,29 @@ cliente (app Expo) ──HTTP──► gateway-service :8820
                                 ▼
                      discovery-service :8760 (Eureka)
 
-budget-service ──RestClient directo──► auth-service (/v1/users/all) solo para invitar por correo
+budget-service ──RestClient directo──► auth-service (/v1/users/all) para invitar por correo
+budget-service ──RestClient directo──► auth-service (/v1/auth/sesion) ¿el token sigue vigente? (recordado 1 min)
+auth-service   ──RestClient directo──► budget-service (/v1/account/erase) al borrar la cuenta
 ```
 
 - **Gateway sin rutas escritas a mano.** `GatewayServiceApplication` declara un bean `DiscoveryClientRouteDefinitionLocator`: cada servicio registrado en Eureka se publica con su nombre en MAYÚSCULAS como prefijo. Una URL completa queda así:
   `http://<gateway>:8820/BUDGET-SERVICE/oh-churus/v1/movements/all`
   (prefijo del gateway + context path `/oh-churus` + ruta del controller). El frontend usa exactamente estas bases (`frontend/src/services/*.ts`, p. ej. `'/BUDGET-SERVICE/oh-churus/v1/movements'`).
-- El gateway **no valida el JWT**; cada servicio lo valida por su cuenta.
+- El gateway **no valida el JWT**; cada servicio lo valida por su cuenta (firma, caducidad y revocación, §2.2).
+- **CORS** (`GATEWAY/seguridad/CorsDelGateway`): solo los orígenes de `CORS_ORIGENES` (lista separada por comas, admite patrones como `http://localhost:[*]`), **sin credenciales** (la app no usa cookies; el token va en `Authorization`). Por defecto: `http://localhost:[*],http://127.0.0.1:[*],https://*.ts.net:[*]` (desarrollo y la web de la familia por Tailscale, que vive en otro puerto = otro origen). Definida y vacía: ningún otro origen (sirve si web y API se sirven desde el mismo origen). La app nativa no manda `Origin` y no le afecta. La instancia pública pone **solo** su dominio.
+- **Cabeceras de seguridad** (`GATEWAY/seguridad/CabecerasDeSeguridad`): toda respuesta sale con `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'…`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` y `Referrer-Policy: no-referrer` (pisan las del servicio para no duplicarse). Sin HSTS: lo decide el proxy que pone el HTTPS.
 - En `docker-compose.yml` **todos** los puertos se publican solo en `127.0.0.1` (desde la auditoría 2026-12-05 también gateway 8820, discovery 8760 y el front 3000). Desde fuera se entra por Tailscale, que apunta a `127.0.0.1`.
-- Única llamada entre servicios: `BUDGET/client/DirectorioDeUsuariosHttp` hace `POST /v1/users/all` contra auth-service **reenviando el token del usuario que invita**, con timeouts cortos (2 s conexión / 3 s lectura). La URL sale de `app.auth-service-url` (por defecto apunta al nombre del contenedor de auth, sin pasar por Eureka ni gateway). Interfaz: `BUDGET/client/DirectorioDeUsuarios`.
+- Llamadas entre servicios (todas directas al contenedor, sin Eureka ni gateway, y **reenviando el token de la persona**; no hay secreto de servicio a servicio):
+  - `BUDGET/client/DirectorioDeUsuariosHttp`: `POST /v1/users/all` contra auth para invitar por correo (2 s conexión / 3 s lectura). Interfaz `DirectorioDeUsuarios`.
+  - `BUDGET/client/VigenciaDeSesionesHttp`: `POST /v1/auth/sesion` para saber si el token fue revocado (ver §2.2). Interfaz `VigenciaDeSesiones`.
+  - `AUTH/client/DatosFinancierosHttp`: `POST /v1/account/erase` contra budget al borrar la cuenta.
+  - La URL de auth sale de `app.auth-service-url` (`AUTH_SERVICE_URL`); la de budget, de `app.budget-service-url` (`BUDGET_SERVICE_URL`).
 - `backend/init-db/init-databases.sql` crea `auth_db` y `budget_db` al iniciar el contenedor de Postgres por primera vez.
-- Variables de entorno relevantes: `SPRING_DATASOURCE_URL/USERNAME`, `SPRING_DATASOURCE_PASSWORD` y `SECRET` (**obligatorias, sin valor por defecto**: el repo es público; `SECRET` es la clave HMAC del JWT, de 32 bytes o más —`SecParams` no deja arrancar con menos— y **debe ser la misma en auth y budget**), `EXP_TIME` (ms, por defecto 10 días), `AUTH_SERVICE_URL`, `AUDIT_RETENTION_DAYS`, `AUDIT_CLEANUP_CRON`, y `SEED_*_PASSWORD` para las cuentas semilla. Los valores reales viven en `.env` (ignorado por git); **nunca** se copian a la documentación.
+- Variables de entorno relevantes: `SPRING_DATASOURCE_URL/USERNAME`, `SPRING_DATASOURCE_PASSWORD` y `SECRET` (**obligatorias, sin valor por defecto**: el repo es público; `SECRET` es la clave HMAC del JWT, de 32 bytes o más —`SecParams` no deja arrancar con menos— y **debe ser la misma en auth y budget**), `EXP_TIME` (ms, por defecto 10 días), `AUTH_SERVICE_URL`, `CORS_ORIGENES` (gateway, §1.3), `SWAGGER_HABILITADO` (por defecto `false`), `FRENO_*` (auth, §2.1), `COMPROBAR_REVOCACION_DE_SESIONES` (budget, por defecto `true`), `AUDIT_RETENTION_DAYS`, `AUDIT_CLEANUP_CRON`, y `SEED_*_PASSWORD` para las cuentas semilla. Los valores reales viven en `.env` (ignorado por git); **nunca** se copian a la documentación.
 - Orden de arranque en compose: postgres y discovery (healthcheck) → gateway, auth, budget. Cada contenedor de servicio tiene techo de memoria (`mem_limit`) y `JAVA_TOOL_OPTIONS` con `MaxRAMPercentage=75` y `UseSerialGC`.
 - Las imágenes solo copian el jar de `target/`: hay que hacer `mvn -DskipTests package` antes de `docker compose up --build`.
 
-Swagger UI por servicio (sin token): `/oh-churus/swagger-ui.html`; spec: `/oh-churus/v3/api-docs`.
+Swagger UI por servicio (sin token): `/oh-churus/swagger-ui.html`; spec: `/oh-churus/v3/api-docs`. **Cerrados por defecto**: solo responden con `SWAGGER_HABILITADO=true` (en desarrollo). La spec de siempre está commiteada en `documentación/api/` y la mantiene al día `LaSpecPublicadaEstaAlDiaTest` (las pruebas sí encienden springdoc). `SwaggerCerradoPorDefectoTest` vigila el valor por defecto.
 
 ---
 
@@ -84,6 +92,7 @@ Swagger UI por servicio (sin token): `/oh-churus/swagger-ui.html`; spec: `/oh-ch
 ### 2.1 Emisión del token (auth-service)
 
 - `POST /v1/auth/login` → `AUTH/controller/AuthenticationController.login` → `AUTH/service/impl/AuthenticationServiceImpl.authenticate`.
+  0. `FrenoDeEntradaPublica` (`AUTH/security/`): si la **IP** ya falló `FRENO_LOGINS_FALLIDOS_POR_IP` logins (30 por defecto) en 15 minutos → `ResultDTO(false, ..., 429)` sin mirar la clave. Cada fallo suma a la IP.
   1. `LimiteDeIntentosDeLogin` (`AUTH/security/`): 5 fallos en 5 minutos **por correo** bloquean ese correo (en memoria; se pierde al reiniciar). Bloqueado → `ResultDTO(false, ..., 429)`.
   2. `AuthenticationManager` + `DaoAuthenticationProvider` + `BCryptPasswordEncoder` (`AUTH/security/SecurityBeansConfig`, `MyUserDetailsService`).
   3. Firma JWT HMAC256 con `secret`:
@@ -91,11 +100,15 @@ Swagger UI por servicio (sin token): `/oh-churus/swagger-ui.html`; spec: `/oh-ch
      - `userId` (Long)
      - `name`
      - `roles` = array con los nombres de los roles **activos** del usuario (ordenados)
-     - `exp` = ahora + `expired-time`
+     - `ver` = `oc_auth_user.token_version` (versión de las sesiones, V11; ver §2.2)
+     - `iat` = ahora; `exp` = ahora + `expired-time` (10 días; decisión 25 de la guía 06)
   4. Publica un `CambioAuditable` de tipo `LOGIN` (solo logins exitosos).
   5. Respuesta: `ResultDTO` con `{token, email, name, userId, roles}`.
   - Credenciales malas → `ResultDTO(false, "Correo o contraseña incorrectos", 101)` (el mismo mensaje exista o no el correo).
-- `POST /v1/auth/register` → `UserServiceImpl.register(UserRegisterDTO)` y, si va bien, hace login y devuelve **lo mismo que /login** (token incluido). `UserRegisterDTO` no tiene `id` a propósito.
+- `POST /v1/auth/register` → `UserServiceImpl.register(UserRegisterDTO)` y, si va bien, hace login y devuelve **lo mismo que /login** (token incluido). `UserRegisterDTO` no tiene `id` a propósito. Antes de crear nada pasa por `FrenoDeEntradaPublica.registroPermitido`: `FRENO_REGISTROS_POR_IP` (10) intentos por IP y `FRENO_POR_CORREO` (5) por correo en una hora; pasado el tope → 429. Con el registro cerrado no se gasta intento.
+- `POST /v1/auth/password/forgot`: mismo freno (`FRENO_OLVIDOS_POR_IP`, 10, y `FRENO_POR_CORREO`, 5, por hora), además de los 2 minutos entre correos que ya ponía `RecuperacionDeCuentaService`. Responde igual exista o no el correo.
+- **De dónde sale la IP** (`IpDelCliente`): de `X-Forwarded-For`, contando `FRENO_PROXIES_DE_CONFIANZA` saltos desde la derecha (1 = el gateway, que alarga la cabecera). Si hay otro proxy delante que también la alarga (Tailscale serve, Caddy), con 2 se llega a la IP del teléfono; con 1 todos comparten la del proxy y el límite se reparte (sigue frenando, en grupo). Lo que el cliente invente en la cabecera queda a la izquierda y no cuenta.
+- Los contadores son `VentanaDeIntentos` (ventana deslizante, en memoria; la misma pieza que usa `LimiteDeIntentosDeLogin`). Con varias réplicas habría que pasarlos a tabla o Redis (plan-a-tope T27).
 
 ### 2.2 Validación del token (ambos servicios)
 
@@ -103,6 +116,10 @@ Swagger UI por servicio (sin token): `/oh-churus/swagger-ui.html`; spec: `/oh-ch
 
 - Sin cabecera `Authorization: Bearer ...` → sigue sin autenticación (Spring Security responderá 401/403 si la ruta lo exige).
 - Token inválido o caducado → **401** con cuerpo `{"correct":false,"message":"Invalid or expired token","errorCode":401}`.
+- Token **revocado** → el mismo **401**. Revocar = subir `oc_auth_user.token_version` (`User.revocarSesiones()`), y pasa al **cambiar la contraseña** (`UserServiceImpl.saveAndUpdate`, también cierra la sesión desde la que se cambió), al **recuperarla** por correo (`RecuperacionDeCuentaService.restablecerClave`) y al **borrar la cuenta** (`BorradoDeCuentaService`). Una cuenta **desactivada** tampoco pasa.
+  - auth: `SesionesVigentes.esVigente(userId, ver)` lee la cuenta por clave primaria en cada petición autenticada.
+  - budget: no ve `auth_db`; `VigenciaDeSesionesHttp` le pregunta a auth (`POST /v1/auth/sesion` con el mismo token) y recuerda la respuesta por la huella SHA-256 del token: "vigente" 1 minuto (un token revocado deja de valer aquí, a más tardar, un minuto después), "revocado" 1 hora. **Si auth no contesta, deja pasar** (la firma y la caducidad ya se comprobaron; no se cierra la app entera porque auth se reinicia) y no vuelve a preguntar en 10 s. Las pruebas lo apagan con `app.sesiones.comprobar-revocacion=false`.
+  - Un token sin `ver` (emitido antes de V11) cuenta como versión 0: **nadie perdió la sesión al desplegar**; cae con el primer cambio de contraseña.
 - Token válido → `Authentication` con `principal = email`, `authorities = roles` del claim y **`details = userId`**.
 
 `SecurityUtils` (`AUTH/util/` y `BUDGET/util/`) es la única forma de saber quién llama:
@@ -114,8 +131,8 @@ Swagger UI por servicio (sin token): `/oh-churus/swagger-ui.html`; spec: `/oh-ch
 
 | Servicio | Público | Exige rol | Resto |
 |---|---|---|---|
-| auth | `/actuator/**`, `/v3/api-docs/**`, `/swagger-ui/**`, `/v1/auth/login`, `/v1/auth/register` | `/v1/admin/**` → `ADMIN` | autenticado |
-| budget | `/actuator/**`, `/v3/api-docs/**`, `/swagger-ui/**` | — (no hay reglas por rol) | autenticado |
+| auth | `/actuator/**`, `/v3/api-docs/**`, `/swagger-ui/**` (apagados salvo `SWAGGER_HABILITADO`), `/v1/auth/login`, `/v1/auth/register`, `/v1/auth/capacidades`, `/v1/auth/password/forgot`, `/v1/auth/password/reset`, `/v1/auth/email/verify` | `/v1/admin/**` → `ADMIN` | autenticado (incluye `/v1/auth/sesion`) |
+| budget | `/actuator/**`, `/v3/api-docs/**`, `/swagger-ui/**` (apagados salvo `SWAGGER_HABILITADO`) | — (no hay reglas por rol) | autenticado |
 
 Ambos: CSRF desactivado, sesión `STATELESS`.
 
@@ -153,6 +170,7 @@ Todos son **POST** y devuelven `ResponseEntity<ResultDTO>` con HTTP 200 (salvo e
 | `/v1/auth/password/forgot` | `AuthenticationController` | `RecuperacionDeCuentaService.olvideMiClave` | Público. Manda enlace de un solo uso (30 min). Misma respuesta exista o no el correo; sin SMTP → 503. |
 | `/v1/auth/password/reset` | `AuthenticationController` | `RecuperacionDeCuentaService.restablecerClave` | Público. Canjea el token y pone la clave nueva (marca el correo como verificado). |
 | `/v1/auth/email/verify` | `AuthenticationController` | `RecuperacionDeCuentaService.verificarCorreo` | Público. Canjea el token de verificación (48 h). |
+| `/v1/auth/sesion` | `AuthenticationController` | (el filtro) | Con token. 200 si el token sigue vigente; 401 si caducó o fue revocado. Lo usa budget (`VigenciaDeSesionesHttp`). Solo habla del token de quien pregunta. |
 | `/v1/users/email/send-verification` | `UserController` | `RecuperacionDeCuentaService.enviarVerificacion` | Manda (otra vez) el enlace para verificar **mi** correo. |
 | `/v1/users/delete-account` | `UserController` | `BorradoDeCuentaService.borrar` | Borrar **mi** cuenta: contraseña + `BORRAR`. Solo si `BORRAR_CUENTA_HABILITADO=true`. Primero budget borra los datos; si falla, nada cambia (502). Luego la cuenta se **anonimiza**. |
 | `/v1/users/save` | `UserController` | `UserService.saveAndUpdate` | Editar **la propia** cuenta (sin `id` → 403; las altas van por register o admin). |
@@ -347,8 +365,9 @@ Una sola carpeta (`db/migration/`, sin vendor).
 | V8 `retirar_paginas_que_ya_no_existen` | Renombra rutas al frontend nuevo y borra páginas de funciones retiradas (cuentas, conciliación, importar, ayuno, consolidado, sobres...). |
 | V9 `la_pagina_movimiento_es_anotar` | La página Movimiento del menú apunta a Anotar (el formulario clásico ya no existe). |
 | V10 `cuentas_listas_para_las_tiendas` | En user: `email_verified_at`, `privacy_accepted_at`, `privacy_version`, `erased_at`. Tabla `oc_auth_one_time_token` (recuperar la clave y verificar el correo, solo hash). auth_db no tiene RLS. |
+| V11 `revocar_sesiones` | En user: `token_version INTEGER NOT NULL DEFAULT 0` (versión de las sesiones; cada JWT la lleva en el claim `ver`). Solo añade; nadie pierde la sesión al desplegar. |
 
-Siguiente versión libre: **V11**.
+Siguiente versión libre: **V12**.
 
 **Variables de entorno de las tiendas** (auth-service, en `docker-compose.yml`; todas apagadas por defecto, que es lo que usa la instalación de la familia): `REGISTRO_ABIERTO` (alta pública), `BORRAR_CUENTA_HABILITADO` (borrar la cuenta desde la app), `SMTP_HOST/PORT/USERNAME/PASSWORD/FROM/STARTTLS` (sin host y remitente no se manda correo y recuperar la clave responde 503), `APP_PUBLIC_URL` (base de los enlaces de los correos), `PRIVACIDAD_VERSION`, `BUDGET_SERVICE_URL`. Ver `documentación/publicacion/README.md`.
 
@@ -391,6 +410,17 @@ Siguiente versión libre: **V11**.
 | `oc_budget_account`, `oc_budget_movement_split`, `oc_budget_import_profile`, `oc_budget_import_rule` | `p_account`, `p_movement_split`, `p_import_*` | (tablas retiradas, las políticas siguen) | |
 
 Si añades una tabla nueva con datos de usuario: crea su política en una migración `postgresql/V21+__..._con_rls.sql`, como V16/V19.
+
+### 6.4 Plan para despertar RLS (escrito, NO hecho)
+
+Hoy auth y budget se conectan como `postgres` (`SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}` en `docker-compose.yml`), que se salta RLS. **No se cambia en la instancia de la familia sin respaldo y una ventana acordada con el dueño.** Orden propuesto, primero en la instancia pública (que arranca vacía) o en una copia restaurada:
+
+1. **Inventario.** Listar los servicios de budget sin `@Transactional` de clase: `ContextoDeUsuarioEnLaBase` fija `app.user_id` por transacción, y una consulta fuera de transacción con un rol normal vería **cero filas** (no falla: devuelve vacío, que es peor). Cubrirlos o envolverlos antes de seguir.
+2. **Roles.** Crear `oc_app` (LOGIN, sin superusuario, sin `BYPASSRLS`) con `SELECT/INSERT/UPDATE/DELETE` y `USAGE` de secuencias, como dice el final de `postgresql/V9`. Flyway sigue con el rol dueño: `spring.flyway.user` / `spring.flyway.password` (variables nuevas, p. ej. `FLYWAY_USER`/`FLYWAY_PASSWORD`), porque quien puede hacer `ALTER TABLE` puede quitar la política.
+3. **Procesos sin persona.** Lo que corre sin sesión (arranque del mes, tareas programadas, borrado de cuenta desde auth) debe fijar `app.user_id` del dueño de los datos o usar una función `SECURITY DEFINER` acotada; revisarlos uno a uno.
+4. **Prueba.** Correr la matriz de aislamiento (`AislamientoEntreUsuariosTest`, `LaBaseDeDatosFiltraPorUsuarioTest`) y Karate contra el stack con `SPRING_DATASOURCE_USERNAME=oc_app`. `ComprobacionDeRls` debe decir en el log que RLS está activo.
+5. **Despliegue.** Respaldo, cambiar solo el `.env` (`SPRING_DATASOURCE_USERNAME=oc_app` + clave), arrancar, humo de solo lectura con la cuenta real (que vea lo mismo que antes: conteos por pantalla). Vuelta atrás = volver a poner `postgres` en el `.env`; no hay migración que deshacer.
+6. auth_db no tiene políticas: su aislamiento sigue en el código (`AislamientoDeCuentasTest`). Darle rol propio también sirve para que un fallo en auth no pueda tocar `budget_db`.
 
 ---
 

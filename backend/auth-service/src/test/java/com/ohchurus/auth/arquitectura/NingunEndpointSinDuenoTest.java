@@ -85,6 +85,9 @@ class NingunEndpointSinDuenoTest {
         EXENTAS.put("/v1/auth/email/verify", new Exencion(
                 "publica por definicion: lo que la protege es el token de un solo uso del correo "
                         + "(LaCuentaSeRecuperaPorCorreoTest)", null));
+        EXENTAS.put("/v1/auth/sesion", new Exencion(
+                "no recibe ningun identificador ni devuelve datos: solo dice si el token de quien "
+                        + "llama sigue vigente (LasSesionesSeRevocanTest)", null));
     }
 
     /**

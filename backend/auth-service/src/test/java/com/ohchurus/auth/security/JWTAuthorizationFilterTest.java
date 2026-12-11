@@ -34,12 +34,17 @@ class JWTAuthorizationFilterTest {
     @Mock
     private FilterChain filterChain;
 
+    @Mock
+    private SesionesVigentes sesiones;
+
     private JWTAuthorizationFilter filter;
 
     @BeforeEach
     void setUp() {
-        filter = new JWTAuthorizationFilter(secParams);
+        filter = new JWTAuthorizationFilter(secParams, sesiones);
         SecurityContextHolder.clearContext();
+        /* Salvo en las pruebas de revocacion, la sesion sigue vigente. */
+        lenient().when(sesiones.esVigente(any(), any())).thenReturn(true);
     }
 
     @Test
@@ -187,5 +192,48 @@ class JWTAuthorizationFilterTest {
         filter.doFilterInternal(request, response, filterChain);
 
         assertEquals(77L, SecurityContextHolder.getContext().getAuthentication().getDetails());
+    }
+
+    @Test
+    @DisplayName("un token bien firmado pero revocado recibe 401 y no pasa")
+    void tokenRevocado() throws Exception {
+        PrintWriter writer = mock(PrintWriter.class);
+        String secret = "test-secret-key";
+        String token = JWT.create()
+                .withSubject("test@ohchurus.com")
+                .withClaim("userId", 77L)
+                .withClaim("ver", 2)
+                .withExpiresAt(new Date(System.currentTimeMillis() + 3600000))
+                .sign(Algorithm.HMAC256(secret));
+
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(secParams.getSecret()).thenReturn(secret);
+        when(response.getWriter()).thenReturn(writer);
+        when(sesiones.esVigente(77L, 2)).thenReturn(false);
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(response).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        verify(filterChain, never()).doFilter(request, response);
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    @DisplayName("un token sin claim ver (anterior a V11) se comprueba como version nula")
+    void tokenSinVersion() throws Exception {
+        String secret = "test-secret-key";
+        String token = JWT.create()
+                .withSubject("test@ohchurus.com")
+                .withClaim("userId", 77L)
+                .withExpiresAt(new Date(System.currentTimeMillis() + 3600000))
+                .sign(Algorithm.HMAC256(secret));
+
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(secParams.getSecret()).thenReturn(secret);
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(sesiones).esVigente(77L, null);
+        verify(filterChain).doFilter(request, response);
     }
 }

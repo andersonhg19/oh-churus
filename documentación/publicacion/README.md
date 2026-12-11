@@ -50,11 +50,15 @@ La app de las tiendas apunta a una instancia nueva, **nunca** a la de la familia
 | `SEED_ANDERSON_PASSWORD`, `SEED_SAMY_PASSWORD` | **No definir** | Son cuentas de la familia |
 | `SEED_ADMIN_PASSWORD` | No definir, salvo que se quiera un admin | |
 | `API_URL` | `https://<dominio-api>` | Para construir la web apuntando a la API pública |
+| `CORS_ORIGENES` | `https://<dominio-web>` (solo ese) | Por defecto acepta `localhost` y `*.ts.net`; vacío si web y API comparten origen |
+| `FRENO_PROXIES_DE_CONFIANZA` | `2` si Caddy/Nginx van delante del gateway | Para frenar por la IP real del teléfono (guía 03 §2.1) |
+| `FRENO_REGISTROS_POR_IP`, `FRENO_LOGINS_FALLIDOS_POR_IP`, `FRENO_OLVIDOS_POR_IP`, `FRENO_POR_CORREO` | Los de por defecto (10, 30, 10, 5) o más bajos | Freno en memoria por ventana deslizante |
+| `SWAGGER_HABILITADO` | **No definir** | Cerrado por defecto; la spec está en `documentación/api/` |
 
 - [ ] Respaldos automáticos de la base (y probar una restauración al menos una vez).
 - [ ] Plan de actualizaciones del sistema operativo, Docker e imágenes.
 - [ ] Monitoreo básico: que la web y la API respondan, espacio en disco, vencimiento del certificado.
-- [ ] **Revisar CORS del gateway**: hoy está abierto (`*`). Conviene limitarlo al dominio de la web.
+- [x] CORS del gateway por lista blanca (`CORS_ORIGENES`) y sin credenciales; falta poner el dominio de la web en el `.env` de la instancia.
 
 ## 3. Cuenta demo para revisores
 

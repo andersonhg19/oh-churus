@@ -88,6 +88,14 @@ public class User {
     @Column(name = "privacy_version", length = 20)
     private String privacyVersion;
 
+    /**
+     * La version de las sesiones (V11). Cada token lleva firmada la version
+     * con la que se emitio; subirla anula todos los tokens anteriores.
+     */
+    @Column(name = "token_version", nullable = false)
+    @Builder.Default
+    private Integer tokenVersion = 0;
+
     /** Cuenta borrada por su duena: la fila queda anonimizada. */
     @Column(name = "erased_at")
     private LocalDateTime erasedAt;
@@ -98,6 +106,14 @@ public class User {
 
     @UpdateTimestamp
     private LocalDateTime updatedAt;
+
+    /**
+     * Deja sin valor todos los tokens emitidos hasta ahora. Se llama al
+     * cambiar o recuperar la contrasena y al borrar la cuenta.
+     */
+    public void revocarSesiones() {
+        tokenVersion = (tokenVersion == null ? 0 : tokenVersion) + 1;
+    }
 
     public boolean tieneRol(String nombreDelRol) {
         return roles != null && roles.stream()

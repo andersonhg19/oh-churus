@@ -34,10 +34,9 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").permitAll()
                         /* La especificacion OpenAPI y Swagger UI van sin token a
                            proposito: son la documentacion de como pedir el token.
-                           Detras hay un boton "Authorize" que si lo exige para
-                           llamar a nada. Estos tres servicios ademas solo se
-                           publican en 127.0.0.1; la unica puerta desde la red es
-                           el gateway. */
+                           Pero estan APAGADAS por defecto (SWAGGER_HABILITADO,
+                           springdoc.*.enabled): sin la variable estas rutas dan
+                           404. La spec sigue commiteada en documentación/api. */
                         .requestMatchers("/v3/api-docs", "/v3/api-docs/**",
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .requestMatchers("/v1/auth/login").permitAll()

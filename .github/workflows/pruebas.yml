@@ -175,6 +175,11 @@ jobs:
             # Karate se da de alta en cada escenario: el registro va abierto,
             # como en la instancia publica (por defecto esta cerrado).
             echo "REGISTRO_ABIERTO=true"
+            # Todos los escenarios llegan desde la misma IP y casi todos se
+            # registran: con el freno por IP de produccion (10 por hora) los
+            # ultimos se frenarian. El freno tiene sus propias pruebas.
+            echo "FRENO_REGISTROS_POR_IP=1000"
+            echo "FRENO_LOGINS_FALLIDOS_POR_IP=1000"
           } > .env
           docker compose up -d --build postgres discovery-service gateway-service auth-service budget-service
 

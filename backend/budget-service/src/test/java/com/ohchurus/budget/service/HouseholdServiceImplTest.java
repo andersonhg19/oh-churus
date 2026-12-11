@@ -114,6 +114,18 @@ class HouseholdServiceImplTest {
         }
 
         @Test
+        @DisplayName("quien ya esta en un hogar no puede crear otro (una persona = un hogar)")
+        void noCreaUnSegundoHogar() {
+            when(memberRepository.findByUserIdAndActiveTrue(USER_ID)).thenReturn(List.of(owner()));
+
+            ResultDTO result = householdService.create("Otra familia", USER_ID);
+
+            assertFalse(result.isCorrect());
+            assertEquals(400, result.getErrorCode());
+            verify(householdRepository, never()).save(any(Household.class));
+        }
+
+        @Test
         @DisplayName("Should return 500 when persistence fails")
         void shouldHandleException() {
             when(householdRepository.save(any(Household.class))).thenThrow(new RuntimeException("DB error"));

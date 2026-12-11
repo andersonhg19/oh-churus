@@ -41,6 +41,12 @@ public class HouseholdServiceImpl {
     }
 
     public ResultDTO create(String name, Long ownerUserId) {
+        /* Una persona = un hogar. Aceptar una invitacion ya lo exigia; crear
+           solo lo cuidaba la pantalla (escondiendo el boton), y un reintento de
+           red o una llamada directa dejaba a la persona duena de dos hogares. */
+        if (!memberRepository.findByUserIdAndActiveTrue(ownerUserId).isEmpty()) {
+            return new ResultDTO(false, InvitacionesAlHogarService.YA_TIENES_HOGAR, 400);
+        }
         try {
             Household household = Household.builder().name(name).active(true).build();
             household = householdRepository.save(household);

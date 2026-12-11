@@ -51,6 +51,7 @@ class VigenciaDeSesionesHttpTest {
             preguntas.incrementAndGet();
             autorizacionRecibida.set(intercambio.getRequestHeaders().getFirst("Authorization"));
             int codigo = estado.get();
+            /* 299: un 2xx con correct:false, algo que auth-service no deberia contestar. */
             byte[] cuerpo = (codigo == 200
                     ? "{\"correct\":true,\"message\":\"Sesión vigente\",\"errorCode\":0}"
                     : "{\"correct\":false,\"message\":\"Invalid or expired token\",\"errorCode\":" + codigo + "}")
@@ -151,5 +152,40 @@ class VigenciaDeSesionesHttpTest {
 
         assertThat(apagada.sigueVigente("token-a")).isTrue();
         assertThat(preguntas.get()).isZero();
+    }
+
+    @Test
+    @DisplayName("sin token no hay nada que preguntar")
+    void sinToken() {
+        assertThat(vigencia.sigueVigente(null)).isTrue();
+        assertThat(vigencia.sigueVigente("  ")).isTrue();
+        assertThat(preguntas.get()).isZero();
+    }
+
+    @Test
+    @DisplayName("un 403 de auth-service no es \"revocado\": se deja pasar")
+    void otroError() {
+        estado.set(403);
+
+        assertThat(vigencia.sigueVigente("token-a")).isTrue();
+    }
+
+    @Test
+    @DisplayName("una respuesta rara (2xx con correct:false) no revoca: se deja pasar")
+    void respuestaRara() {
+        estado.set(299);
+
+        assertThat(vigencia.sigueVigente("token-a")).isTrue();
+    }
+
+    @Test
+    @DisplayName("un token revocado se recuerda: no se vuelve a preguntar enseguida")
+    void revocadoSeRecuerda() {
+        estado.set(401);
+        vigencia.sigueVigente("token-a");
+        reloj.avanzar(Duration.ofMinutes(30));
+
+        assertThat(vigencia.sigueVigente("token-a")).isFalse();
+        assertThat(preguntas.get()).isEqualTo(1);
     }
 }

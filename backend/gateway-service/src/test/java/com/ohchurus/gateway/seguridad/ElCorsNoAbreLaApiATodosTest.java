@@ -52,6 +52,20 @@ class ElCorsNoAbreLaApiATodosTest {
     }
 
     @Test
+    @DisplayName("el comodin de Tailscale no deja pasar dominios que solo se le parecen")
+    void elComodinDeTailscaleEstaAnclado() {
+        CorsWebFilter f = filtro(CorsDelGateway.POR_DEFECTO);
+
+        for (String origen : new String[]{"https://pagina-mala-ts.net", "https://algo.ts.net.pagina-mala.example",
+                "http://casa.ejemplo.ts.net", "http://localhost.pagina-mala.example"}) {
+            MockServerWebExchange r = preflight(f, origen);
+            assertThat(r.getResponse().getStatusCode())
+                    .as("el origen %s no tenia que entrar", origen)
+                    .isEqualTo(HttpStatus.FORBIDDEN);
+        }
+    }
+
+    @Test
     @DisplayName("por defecto siguen entrando el desarrollo local y la web por Tailscale")
     void elValorPorDefectoNoRompeLoQueHay() {
         CorsWebFilter f = filtro(CorsDelGateway.POR_DEFECTO);

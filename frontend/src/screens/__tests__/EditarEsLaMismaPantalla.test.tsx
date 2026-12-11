@@ -134,6 +134,22 @@ describe('Editar un movimiento abre la misma pantalla que anotarlo', () => {
     await waitFor(() => expect(movementService.save).toHaveBeenCalledWith(expect.objectContaining({ id: 'm9', categoryId: '50' })));
   });
 
+  it.each([
+    ['con el ahorro', { fundedFromCategoryId: 2, confirmed: true }],
+    ['con tarjeta', { cardId: 7, confirmed: true }],
+  ])('pasar a ingreso un gasto pagado %s le quita el medio de pago (si no, el servidor lo rechaza)', async (_c, extra) => {
+    const { findByLabelText, getByLabelText } = render(
+      <Envoltura><AnotarScreen navigation={nav()} route={{ params: { movement: gasto(extra) } } as any} /></Envoltura>);
+    await findByLabelText('Categoría Casa. Cambiar la categoría');
+    fireEvent.press(getByLabelText('Editar gasto. Cambiar a ingreso'));
+    fireEvent.press(getByLabelText('Elegir la categoría'));
+    fireEvent.press(getByLabelText('Categoría Salario'));
+    fireEvent.press(getByLabelText(/^Guardar/));
+    await waitFor(() => expect(movementService.save).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'm9', categoryId: '50', fundedFromCategoryId: 0, cardId: 0,
+    })));
+  });
+
   it('una compra con la tarjeta de la pareja (que no está en mi lista) no pierde la tarjeta al guardar', async () => {
     const { findByLabelText, getByLabelText } = render(
       <Envoltura><AnotarScreen navigation={nav()} route={{ params: { movement: gasto({ cardId: 99, confirmed: true }) } } as any} /></Envoltura>);

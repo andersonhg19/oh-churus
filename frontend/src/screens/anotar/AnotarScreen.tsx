@@ -213,11 +213,14 @@ const AnotarScreen: React.FC<Props> = ({ navigation, route }) => {
         confirmed: padre || conTarjeta ? true : pagado,
         ...(padre && { parentMovementId: padre.id }),
         /* Al editar, 0 quiere decir "ya no": asi se quita el ahorro o la tarjeta.
+           Tambien al pasar un gasto a ingreso: si no se mandaba, el servidor
+           conservaba el medio anterior y respondia "Solo un gasto se paga con
+           el ahorro", sin forma de arreglarlo desde la pantalla de ingreso.
            Las cuotas no se cambian al editar (se borra y se anota de nuevo). */
-        ...(tipo === 'EXPENSE' && !padre && (conAhorro || esEdicion) && {
+        ...(!padre && (conAhorro || esEdicion) && {
           fundedFromCategoryId: conAhorro ? Number(idFuente) : 0,
         }),
-        ...(tipo === 'EXPENSE' && !padre && (conTarjeta || esEdicion) && {
+        ...(!padre && (conTarjeta || esEdicion) && {
           cardId: conTarjeta ? Number(idFuente) : 0,
         }),
         ...(!esEdicion && conTarjeta && { installments: cuotas }),

@@ -146,6 +146,8 @@ const ScheduledFormScreen: React.FC<Props> = ({ navigation, route }) => {
   const ahorrosElegibles = ahorros.filter((x) => x.id !== String(selectedCategory?.id));
   const puedePagarseConAhorro = movementType === 'EXPENSE' && kind === 'PAYMENT' && ahorrosElegibles.length > 0;
   const pagaConAhorro = puedePagarseConAhorro && !!delAhorro && ahorrosElegibles.some((x) => x.id === delAhorro);
+  const conservaElAhorro = isEdit && !pagaConAhorro && !!delAhorro
+    && delAhorro === String(existing?.fundedFromCategoryId) && movementType === 'EXPENSE' && kind === 'PAYMENT';
   const nombreDe = (id: number) =>
     miembros.find((m) => m.userId === id)?.displayName || (String(id) === String(user?.userId) ? 'Yo' : `Persona ${id}`);
   const meses = durationMonths ? parseInt(durationMonths, 10) : 0;
@@ -239,8 +241,14 @@ const ScheduledFormScreen: React.FC<Props> = ({ navigation, route }) => {
         kind,
         notes: notes.trim(),
         ...(payer !== null && miembros.length > 1 && !esPrivada && { payerUserId: payer }),
-        /* Al editar, 0 = quitar el ahorro; al crear, sin ahorro no se manda. */
-        fundedFromCategoryId: pagaConAhorro ? Number(delAhorro) : (isEdit ? 0 : undefined),
+        /* Al editar, 0 = quitar el ahorro; al crear, sin ahorro no se manda.
+           Si el ahorro que ya tenia no esta en la lista (no ha cargado, vista de
+           una persona, o es de la pareja) y nadie eligio otra cosa, no se manda:
+           el servidor lo conserva. Antes se mandaba 0 y se quitaba en silencio
+           del programado y de todos sus pendientes. */
+        fundedFromCategoryId: pagaConAhorro ? Number(delAhorro)
+          : conservaElAhorro ? undefined
+          : (isEdit ? 0 : undefined),
         /* Para que el presupuesto del periodo siga al cambio (ola 7.10). */
         budgetStartDay: user?.budgetStartDay,
       };

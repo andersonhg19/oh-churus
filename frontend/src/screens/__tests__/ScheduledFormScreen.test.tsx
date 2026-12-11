@@ -238,6 +238,26 @@ describe('ScheduledFormScreen', () => {
     ));
   });
 
+  it('al editar, un ahorro que no está en mi lista (de la pareja o sin cargar) no se quita al guardar', async () => {
+    const scheduled = {
+      id: 's2', userId: '1', categoryId: 'c2', categoryType: 'EXPENSE' as const,
+      name: 'Credito', amount: 1000000, frequency: 'MONTHLY' as const,
+      startDate: '2026-12-01', kind: 'PAYMENT' as const, fundedFromCategoryId: 77,
+    };
+    const route = { params: { scheduled } } as any;
+    const { getByText, getByTestId } = render(
+      <ScheduledFormScreen navigation={mockNavigation} route={route} />,
+      { wrapper: Wrapper },
+    );
+    /* Ya cargo la categoria (sale el selector de ahorros), pero el 77 no esta en la lista. */
+    await waitFor(() => expect(getByTestId('fuente-9')).toBeTruthy());
+    fireEvent.press(getByText('Actualizar'));
+    await waitFor(() => expect(scheduledService.save).toHaveBeenCalled());
+    const datos = (scheduledService.save as jest.Mock).mock.calls[0][0];
+    expect(datos.id).toBe('s2');
+    expect(datos.fundedFromCategoryId).toBeUndefined();
+  });
+
   it('un ahorro o un ingreso no ofrecen pagarse con un ahorro', async () => {
     const route = { params: {} } as any;
     const { getByText, queryByText, getByTestId } = render(

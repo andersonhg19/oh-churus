@@ -122,6 +122,15 @@ Exportar a Excel se queda.
   seguridad (CSP) en la web y en el gateway; el tema oscuro/claro sigue al
   sistema mientras la persona no elija uno. Plan para despertar RLS en la
   guía 03 §6.4 (no se hizo).
+- **Limpieza y QA (dic. 2026, rama `limpieza-qa`)** (sin cambio de pantallas)
+  — se retiró lo que quedaba sin uso (el compose viejo de `backend/`,
+  `servo-core`, textos que hablaban de transferencias) y se arreglaron costuras:
+  editar una compra con la tarjeta de la pareja o con una tarjeta borrada,
+  pasar a ingreso un gasto pagado con ahorro o tarjeta, adelantar una cuota que
+  se paga con un ahorro, que cambiar el día de un programado no resucite lo
+  omitido, que editar un programado no le quite el ahorro que la lista no
+  muestra, crear un segundo hogar, y que un token viejo guardado no impida
+  volver a entrar. Lo que se encontró y no se tocó está en la guía 03 §9.
 
 ---
 

@@ -538,6 +538,27 @@ En la ola 7 se retiraron cuentas/conciliación, repartos entre personas, importa
 - `DirectorioDeUsuariosHttp` cuenta en su cabecera que "los servicios no se hablan entre sí": es la razón histórica de esa clase, no un error.
 - Ya retirados (limpieza de dic. 2026 y antes): el `backend/docker-compose.yml` viejo, `servo-core` del gateway, el repositorio `spring-milestones`, el `Message.java` de budget, la spec de fasting y los escenarios de Karate de las rutas viejas del panel.
 
+### Encontrado en la QA de dic. 2026 y no arreglado (cambia cifras o pide decisión)
+
+- **Un ahorro sin movimiento ni fecha en el periodo no sale en el estado**
+  (`EstadoDelPeriodoService`, la categoría solo entra si tiene asignación,
+  gasto, pendiente o fecha en el periodo): su saldo no suma en `savingsBalance`,
+  no aparece en Ahorros y no se puede elegir en "Pagado con" ese mes. Arreglarlo
+  toca el conteo de metas del cierre; hay que decidir cómo cuenta un ahorro sin
+  meta ese mes.
+- **El saldo del ahorro solo se protege al retirar**: borrar o bajar un
+  depósito, o borrar la categoría de ahorro, puede dejarlo en negativo (y lo
+  pagado con una categoría borrada pasa a contar como gasto del sueldo).
+- **Borrar una categoría con programados activos** se permite si no tiene
+  movimientos; sus pendientes salen luego sin categoría y no se pueden editar.
+- **Borrar la cuenta** borra físicamente el ahorro privado aunque la pareja
+  tenga gastos comunes pagados con él: esos gastos pasan a contar como gasto
+  del sueldo en el hogar.
+- **Freno por IP detrás de Tailscale serve**: con `FRENO_PROXIES_DE_CONFIANZA=1`
+  toda la familia comparte una IP; 30 fallos en 15 min de cualquiera bloquean
+  el login de todos (también con la clave buena). Antes de subirlo a 2 hay que
+  confirmar en el servidor que el proxy de delante alarga `X-Forwarded-For`.
+
 ### Otras cosas a vigilar (no son código muerto)
 
 - **RLS y services sin `@Transactional` de clase:** el aspecto que fija `app.user_id` usa `@within(Transactional)`, que solo detecta la anotación **en la clase**. `EstadoDelPeriodoService` y `PlanFinancieroService` la tienen solo en los métodos, y `ExcelExportService` no la tiene. Hoy da igual porque RLS está dormido, pero el día que se active RLS con un rol normal esas pantallas verían **cero filas**. Antes de activarlo: poner `@Transactional(readOnly = true)` a nivel de clase o ampliar el pointcut.

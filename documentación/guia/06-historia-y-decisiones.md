@@ -396,7 +396,7 @@ veces. Ante la duda, manda el código y el `git log`.
 | `puntos-futuros.md` | **Parcialmente vigente.** Puntos 1, 2, 3 y 8 cerrados en la ola 4; los demás (offline, notificaciones, PDF, multi-moneda) siguen abiertos y no decididos. |
 | `taller-calidad-sonarqube.md` | **Histórico.** Entregable universitario de junio. |
 | `cobertura-tests-changelog.md` | **Histórico.** Cobertura de junio; cifras y puertos muy superados. |
-| `api/*.json` | **Parcialmente vigente.** Spec OpenAPI generada; `fasting-service.json` es histórico. Regenerar antes de fiarse (hay prueba que la compara). |
+| `api/*.json` | **Parcialmente vigente.** Spec OpenAPI generada de auth y budget (la de `fasting-service` ya se retiró). Regenerar antes de fiarse (hay prueba que la compara). |
 | `pruebas/00`–`07` | **Históricos.** Métricas y suites de abril (438 pruebas); `07-como-ejecutar.md` aún orienta en los comandos básicos. |
 | `pruebas/plan-adversarial-financiero.md` | **Parcialmente vigente.** Método y suite de la ola 6.1 siguen; varios escenarios hablan de cuentas y repartos, ya retirados. |
 

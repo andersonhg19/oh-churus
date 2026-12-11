@@ -57,8 +57,8 @@ public class OpenApiConfig {
 
                                 Dos reglas del dominio que conviene saber antes de llamar:
                                 el periodo NO es el mes natural (cada persona tiene su dia de
-                                corte), y un movimiento hijo es detalle del padre mientras que
-                                una transferencia no es ingreso ni gasto para nadie."""))
+                                corte), y un movimiento hijo es detalle del padre: no se suma
+                                aparte."""))
                 .components(new Components().addSecuritySchemes(ESQUEMA_JWT,
                         new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)

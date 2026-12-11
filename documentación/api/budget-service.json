@@ -730,7 +730,7 @@
     }
   },
   "info" : {
-    "description" : "Categorias en arbol, movimientos, programados, presupuesto por\ncategoria y periodo, nucleo familiar compartido, panel y\nexportacion a Excel.\n\nTodos los endpoints son POST y devuelven HTTP 200 con un\nResultDTO: { correct, message, errorCode, object }. La unica\nexcepcion es /v1/export/excel, cuyo camino feliz son los bytes\ndel .xlsx y cuyo camino de error si es un ResultDTO en JSON.\n\nDos reglas del dominio que conviene saber antes de llamar:\nel periodo NO es el mes natural (cada persona tiene su dia de\ncorte), y un movimiento hijo es detalle del padre mientras que\nuna transferencia no es ingreso ni gasto para nadie.",
+    "description" : "Categorias en arbol, movimientos, programados, presupuesto por\ncategoria y periodo, nucleo familiar compartido, panel y\nexportacion a Excel.\n\nTodos los endpoints son POST y devuelven HTTP 200 con un\nResultDTO: { correct, message, errorCode, object }. La unica\nexcepcion es /v1/export/excel, cuyo camino feliz son los bytes\ndel .xlsx y cuyo camino de error si es un ResultDTO en JSON.\n\nDos reglas del dominio que conviene saber antes de llamar:\nel periodo NO es el mes natural (cada persona tiene su dia de\ncorte), y un movimiento hijo es detalle del padre: no se suma\naparte.",
     "title" : "Oh Churus! — budget-service",
     "version" : "1.0.0"
   },

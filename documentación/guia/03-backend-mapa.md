@@ -26,7 +26,7 @@ Rutas abreviadas en este documento:
 | `auth-service` | 8821 | `/oh-churus` | `auth_db` | Usuarios, login/registro, emisión del JWT, roles, módulos/páginas/permisos (menú), preferencias, auditoría. |
 | `budget-service` | 8823 | `/oh-churus` | `budget_db` | Todo lo financiero: categorías, movimientos, programados, presupuesto, hogar, tarjetas/deudas, plan, estado del periodo, Excel. |
 
-No hay más servicios. **fasting-service ya no existe** (queda su spec en `documentación/api/fasting-service.json`, ver §9).
+No hay más servicios. **fasting-service ya no existe** (su spec también se retiró de `documentación/api/`).
 
 ### 1.2 Stack exacto (según los pom y el compose)
 
@@ -532,15 +532,11 @@ mvn -Pkarate test -pl budget-service -Djacoco.skip=true \
 En la ola 7 se retiraron cuentas/conciliación, repartos entre personas, importación CSV, transferencias entre categorías, sobres, consolidado y el servicio de ayuno. Lo que queda:
 
 - **Tablas y columnas huérfanas en budget_db**: `oc_budget_account`, `oc_budget_movement_split`, `oc_budget_import_profile`, `oc_budget_import_rule`, y columnas viejas de `oc_budget_movement` (`is_transfer` y las de cuenta/importación). V14 dejó todo a propósito para poder volver a la imagen anterior. Sus políticas RLS siguen en V9. Ninguna entidad las mapea. Si se borran, hay que hacerlo con una migración nueva, nunca editando V4/V6/V8.
-- **`documentación/api/fasting-service.json`**: spec de un servicio que ya no existe.
-- **Karate `budget-service/.../karate/dashboard.feature`** llama a `/v1/dashboard/summary`, `/by-category`, `/trend`, `/split-summary`, que **ya no existen** (solo queda `/v1/dashboard/pending`). Esos escenarios deberían fallar en el job `karate` del CI.
-- **`BUDGET/enums/Message.java`**: enum `Msj` sin ningún uso en budget-service.
-- **Endpoints que el frontend no parece llamar** (búsqueda en `frontend/src/services`): `movements/get/{id}`, `movements/by-period`, `movements/children/{parentId}`, `categories/get/{id}`, `categories/type-list`, `scheduled/get/{id}`, `scheduled/frequency-list`. Algunos los usa Karate. No borrar sin revisar `NingunEndpointSinDuenoTest` ni la spec.
+- **Endpoints que la app no llama** (revisado en la limpieza de dic. 2026 contra `frontend/src/services`, los clientes HTTP del back, Karate y la colección de Postman): `movements/get/{id}`, `movements/by-period`, `categories/type-list` y `scheduled/frequency-list` los usa Karate; `movements/children/{parentId}`, `categories/get/{id}` y `scheduled/get/{id}` solo la colección de Postman; `admin/users/get/{id}` y `household/display-name` (poner el apodo de un miembro: la app muestra el apodo pero ya no tiene pantalla para ponerlo) no los llama nadie. Se dejaron: son API publicada (spec) y quitarlos es una decisión de producto. No borrar sin revisar `NingunEndpointSinDuenoTest` ni la spec.
 - **Campos `userId` en DTO que se ignoran** (`DashboardRequestDTO.userId`, el `Map` del cuerpo de `/categories/tree`, `HogarPorUsuarioDTO`): restos de cuando la identidad venía en el cuerpo.
-- Comentarios que mencionan cosas que ya no están: `AUTH/entity/Module.java` habla de "las finanzas y el ayuno"; `DirectorioDeUsuariosHttp` dice que "los servicios no se hablan entre sí" (ahora sí lo hacen, justamente por esa clase).
-- **`backend/docker-compose.yml`**: copia antigua del compose (sin techos de memoria ni frontend). El que se usa es el de la raíz del repo.
-- `backend/.idea/runConfigurations/` incluye configuraciones de Karate y cobertura; `backend/.idea` y `backend/.claude` son de entorno local, no del producto.
-- Pom raíz: repositorio `spring-milestones` que no hace falta con versiones GA. Pom del gateway: dependencia `servo-core 0.12.21` sin uso aparente.
+- `SecurityUtils.puedeAcceder` (auth y budget) no lo usa ningún servicio; solo sus pruebas. Se dejó porque quitarlo baja la cobertura de ramas de budget, que está en el borde del suelo.
+- `DirectorioDeUsuariosHttp` cuenta en su cabecera que "los servicios no se hablan entre sí": es la razón histórica de esa clase, no un error.
+- Ya retirados (limpieza de dic. 2026 y antes): el `backend/docker-compose.yml` viejo, `servo-core` del gateway, el repositorio `spring-milestones`, el `Message.java` de budget, la spec de fasting y los escenarios de Karate de las rutas viejas del panel.
 
 ### Otras cosas a vigilar (no son código muerto)
 

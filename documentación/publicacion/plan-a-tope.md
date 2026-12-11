@@ -88,7 +88,7 @@ Se revisaron YNAB, Monarch, Goodbudget, Spendee, Wallet (BudgetBakers), Monefy, 
 
 ## 3. Vacíos técnicos con evidencia del repo
 
-> **Actualización (rama `solidez`, dic. 2026):** hechos T1 (CORS por `CORS_ORIGENES`, sin credenciales), T3 (`expo-secure-store` en nativo), T4 (freno por IP y por correo en login, registro y "olvidé mi contraseña", en memoria) y T5 (Swagger cerrado salvo `SWAGGER_HABILITADO`). T2 a medias a propósito: los JWT se **revocan** (`token_version`, auth V11) pero siguen durando 10 días sin refresh (decisión 25 de la guía 06). T6 solo tiene plan escrito (guía 03 §6.4). T7: ver el PR. Además, cabeceras de seguridad (CSP) en la web y en el gateway.
+> **Actualización (rama `solidez`, dic. 2026):** hechos T1 (CORS por `CORS_ORIGENES`, sin credenciales), T3 (`expo-secure-store` en nativo), T4 (freno por IP y por correo en login, registro y "olvidé mi contraseña", en memoria) y T5 (Swagger cerrado salvo `SWAGGER_HABILITADO`). T2 a medias a propósito: los JWT se **revocan** (`token_version`, auth V11) pero siguen durando 10 días sin refresh (decisión 25 de la guía 06). T6 solo tiene plan escrito (guía 03 §6.4). T7: Spring Boot 3.5.16 + Spring Cloud 2025.0.3 (PostgreSQL 14 sin tocar). Además, cabeceras de seguridad (CSP) en la web y en el gateway.
 
 **P0 = bloquea la publicación o es un riesgo serio con desconocidos · P1 = antes de crecer · P2 = mejora.**
 

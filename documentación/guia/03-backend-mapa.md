@@ -33,14 +33,14 @@ No hay más servicios. **fasting-service ya no existe** (queda su spec en `docum
 | Pieza | Versión | Dónde se fija |
 |---|---|---|
 | Java | 17 (`eclipse-temurin:17-jre-jammy` en los Dockerfile) | `backend/pom.xml` (`java.version`) |
-| Spring Boot | 3.2.5 | parent de `backend/pom.xml` |
-| Spring Cloud | 2023.0.3 | `spring-cloud.version` |
+| Spring Boot | 3.5.16 (antes 3.2.5, sin parches desde 2024) | parent de `backend/pom.xml` |
+| Spring Cloud | 2025.0.3 (gateway 4.3: `spring.cloud.gateway.server.webflux.*`; `trusted-proxies: ".*"` para que siga añadiendo `X-Forwarded-For`) | `spring-cloud.version` |
 | PostgreSQL | 14 (imagen `postgres:14`) | `docker-compose.yml` |
-| Flyway | la que gestiona Boot 3.2.5 (`flyway-core`, sin versión explícita) | pom de auth y budget |
+| Flyway | la que gestiona Boot (`flyway-core`, sin versión explícita) | pom de auth y budget |
 | JPA/Hibernate | la de Boot; `ddl-auto=validate` en todos los perfiles | `application.properties` |
 | JWT | `com.auth0:java-jwt` 4.4.0 (HMAC256) | pom de auth y budget |
 | ModelMapper | 2.4.2 | pom de auth y budget |
-| springdoc-openapi | 2.3.0 (rama para Boot 3; la 3.x no vale) | `springdoc.version` en el pom raíz |
+| springdoc-openapi | 2.10.1 (rama para Boot 3.5; la 3.x pide Boot 4). Genera OpenAPI 3.1 | `springdoc.version` en el pom raíz |
 | Apache POI | 5.2.5 (`poi-ooxml`, para el Excel) | pom de budget |
 | Lombok | la de Boot; `lombok.config` añade `@lombok.Generated` para JaCoCo/Sonar | `backend/lombok.config` |
 | Pruebas | JUnit 5, Mockito, spring-security-test, H2, Testcontainers (`postgresql`, `junit-jupiter`), Karate 1.5.0, JaCoCo 0.8.11 | pom de auth y budget |

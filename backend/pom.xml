@@ -13,13 +13,13 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>3.2.5</version>
+		<version>3.5.16</version>
 		<relativePath/>
 	</parent>
 
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-		<spring-cloud.version>2023.0.3</spring-cloud.version>
+		<spring-cloud.version>2025.0.3</spring-cloud.version>
 		<java.version>17</java.version>
 		<!--
 			LA VERSION DE LA API DEL DEMONIO DE DOCKER, PARA TESTCONTAINERS
@@ -38,11 +38,11 @@
 		-->
 		<docker.api.version>1.44</docker.api.version>
 		<!--
-			springdoc para Boot 3.2. La rama 2.x es la de Spring Boot 3; la 3.x
-			NO vale aqui (pide Boot 4). Si algun dia se sube Boot, esta version
-			sube con el, y no antes.
+			springdoc para Boot 3.5 (la 2.10.x se construye contra Boot 3.5.16).
+			La rama 2.x es la de Spring Boot 3; la 3.x NO vale aqui (pide Boot
+			4). Si algun dia se sube Boot, esta version sube con el, y no antes.
 		-->
-		<springdoc.version>2.3.0</springdoc.version>
+		<springdoc.version>2.10.1</springdoc.version>
 		<!--
 			Puesto a "true" (-Dactualizar.spec=true), LaSpecPublicadaEstaAlDiaTest
 			REESCRIBE el JSON de documentación/api en vez de compararlo. Es la

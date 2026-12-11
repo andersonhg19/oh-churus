@@ -9,6 +9,17 @@ spring:
       enabled: true
     # CORS ya no se configura aqui (antes: "*" con credenciales). Vive en
     # com.ohchurus.gateway.seguridad.CorsDelGateway y lo decide CORS_ORIGENES.
+    gateway:
+      server:
+        webflux:
+          # Desde Spring Cloud 2025.0 el gateway NO anade X-Forwarded-For si no
+          # se le dice en quien confiar. auth-service lo necesita para frenar
+          # por IP (IpDelCliente), y cuenta los saltos DESDE LA DERECHA: la
+          # entrada que pone el gateway es la buena y lo que invente el
+          # cliente queda a la izquierda sin contar. Por eso basta ".*": se
+          # conserva el comportamiento de siempre (el gateway alarga la
+          # cabecera con la direccion que le hablo).
+          trusted-proxies: ".*"
 
 app:
   cors:

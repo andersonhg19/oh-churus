@@ -71,9 +71,12 @@
       "AuthenticationRequest" : {
         "properties" : {
           "email" : {
+            "format" : "email",
+            "minLength" : 1,
             "type" : "string"
           },
           "password" : {
+            "minLength" : 1,
             "type" : "string"
           }
         },
@@ -134,6 +137,7 @@
             "type" : "integer"
           },
           "roleName" : {
+            "minLength" : 1,
             "type" : "string"
           }
         },
@@ -179,9 +183,7 @@
           "message" : {
             "type" : "string"
           },
-          "object" : {
-            "type" : "object"
-          }
+          "object" : { }
         },
         "type" : "object"
       },
@@ -261,6 +263,7 @@
             "type" : "integer"
           },
           "email" : {
+            "format" : "email",
             "maxLength" : 150,
             "minLength" : 0,
             "type" : "string"
@@ -310,6 +313,7 @@
             "type" : "integer"
           },
           "email" : {
+            "format" : "email",
             "maxLength" : 150,
             "minLength" : 0,
             "type" : "string"
@@ -351,7 +355,7 @@
     "title" : "Oh Churus! — auth-service",
     "version" : "1.0.0"
   },
-  "openapi" : "3.0.1",
+  "openapi" : "3.1.0",
   "paths" : {
     "/v1/admin/audit/all" : {
       "post" : {

@@ -60,6 +60,34 @@ describe('api service', () => {
     expect(result.headers.Authorization).toBe('Bearer test-token-123');
   });
 
+  it.each([
+    '/AUTH-SERVICE/oh-churus/v1/auth/login',
+    '/AUTH-SERVICE/oh-churus/v1/auth/register',
+    '/AUTH-SERVICE/oh-churus/v1/auth/capacidades',
+    '/AUTH-SERVICE/oh-churus/v1/auth/password/forgot',
+    '/AUTH-SERVICE/oh-churus/v1/auth/password/reset',
+    '/AUTH-SERVICE/oh-churus/v1/auth/email/verify',
+  ])('un token viejo guardado no viaja a %s (si estaba revocado, no se podria volver a entrar)', async (url) => {
+    const getItem = AsyncStorage.getItem as jest.Mock;
+    getItem.mockImplementation(() => Promise.resolve('token-revocado'));
+    try {
+      const requestInterceptor = (api.interceptors.request as any).handlers[0];
+      const result = await requestInterceptor.fulfilled({ url, headers: {} as any });
+      expect(result.headers.Authorization).toBeUndefined();
+    } finally {
+      getItem.mockImplementation(() => Promise.resolve(null));
+    }
+  });
+
+  it('las rutas con sesion de auth siguen llevando el token', async () => {
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce('token-bueno');
+    const requestInterceptor = (api.interceptors.request as any).handlers[0];
+    const result = await requestInterceptor.fulfilled({
+      url: '/AUTH-SERVICE/oh-churus/v1/users/delete-account', headers: {} as any,
+    });
+    expect(result.headers.Authorization).toBe('Bearer token-bueno');
+  });
+
   it('does not add Authorization header when no token in storage', async () => {
     (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(null);
 

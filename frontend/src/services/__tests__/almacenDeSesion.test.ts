@@ -68,6 +68,24 @@ describe('Donde se guarda el token de la sesion', () => {
       expect(AsyncStorage.removeItem).toHaveBeenCalledWith(CLAVE_TOKEN);
     });
 
+    it('varias lecturas a la vez durante la mudanza reciben todas el token (ninguna sale sin sesion)', async () => {
+      /* Almacenes en memoria, lentos a proposito, para que las lecturas se crucen. */
+      const lento = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 5));
+      let enAsync: string | null = 'tok-viejo';
+      let enSeguro: string | null = null;
+      (AsyncStorage.getItem as jest.Mock).mockImplementation(() => lento(enAsync));
+      (AsyncStorage.removeItem as jest.Mock).mockImplementation(async () => { await lento(0); enAsync = null; });
+      (SecureStore.getItemAsync as jest.Mock).mockImplementation(() => lento(enSeguro));
+      (SecureStore.setItemAsync as jest.Mock).mockImplementation(async (_k: string, v: string) => { await lento(0); enSeguro = v; });
+
+      const lecturas = await Promise.all([leerToken(), leerToken(), leerToken(), leerToken()]);
+
+      expect(lecturas).toEqual(['tok-viejo', 'tok-viejo', 'tok-viejo', 'tok-viejo']);
+      expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(1);
+      expect(enSeguro).toBe('tok-viejo');
+      expect(enAsync).toBeNull();
+    });
+
     it('al cerrar sesion se borra de los dos sitios', async () => {
       await borrarToken();
 

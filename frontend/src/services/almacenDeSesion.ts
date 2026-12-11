@@ -35,6 +35,23 @@ const usaAlmacenSeguro = (): Promise<boolean> => {
   return seguroDisponible;
 };
 
+/* La mudanza en curso. Al abrir la app salen varias peticiones a la vez y
+   cada una lee el token: sin esto, una podia encontrar el almacen seguro
+   todavia vacio y AsyncStorage ya borrado por otra, salir sin token y cerrar
+   la sesion ("SIN_SESION"). */
+let mudanza: Promise<string | null> | null = null;
+
+const mudarTokenViejo = async (): Promise<string | null> => {
+  const yaMudado = await SecureStore.getItemAsync(CLAVE_TOKEN_SEGURA);
+  if (yaMudado) return yaMudado;
+  const viejo = await AsyncStorage.getItem(CLAVE_TOKEN);
+  if (viejo) {
+    await SecureStore.setItemAsync(CLAVE_TOKEN_SEGURA, viejo);
+    await AsyncStorage.removeItem(CLAVE_TOKEN);
+  }
+  return viejo;
+};
+
 export const leerToken = async (): Promise<string | null> => {
   if (!(await usaAlmacenSeguro())) {
     return AsyncStorage.getItem(CLAVE_TOKEN);
@@ -43,13 +60,11 @@ export const leerToken = async (): Promise<string | null> => {
   if (token) return token;
   /* Una instalacion de antes de este cambio lo tenia en AsyncStorage: se
      muda al almacen seguro una vez y se borra de donde estaba, sin cerrar la
-     sesion. */
-  const viejo = await AsyncStorage.getItem(CLAVE_TOKEN);
-  if (viejo) {
-    await SecureStore.setItemAsync(CLAVE_TOKEN_SEGURA, viejo);
-    await AsyncStorage.removeItem(CLAVE_TOKEN);
+     sesion. Las lecturas simultaneas esperan a la misma mudanza. */
+  if (!mudanza) {
+    mudanza = mudarTokenViejo().finally(() => { mudanza = null; });
   }
-  return viejo;
+  return mudanza;
 };
 
 export const guardarToken = async (token: string): Promise<void> => {
@@ -75,4 +90,5 @@ export const borrarToken = async (): Promise<void> => {
 /** Solo para las pruebas: olvida si el almacen seguro estaba disponible. */
 export const __reiniciarParaPruebas = () => {
   seguroDisponible = null;
+  mudanza = null;
 };

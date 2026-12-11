@@ -15,8 +15,19 @@ const api: AxiosInstance = axios.create({
   },
 });
 
+/**
+ * Las rutas de auth que no piden sesion. No se les manda el token: auth
+ * revisa cualquier token que llegue, y uno revocado (clave cambiada o
+ * recuperada en otro telefono) o caducado que quedara guardado convertia el
+ * "Entrar" o el "Olvide mi contrasena" en un 401, sin forma de salir de ahi.
+ */
+const esPublica = (url?: string): boolean =>
+  /\/auth\/(login|register|capacidades|password\/forgot|password\/reset|email\/verify)$/i
+    .test(String(url || '').split('?')[0]);
+
 api.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
+    if (esPublica(config?.url)) return config;
     try {
       const token = await leerToken();
       if (token && config.headers) {

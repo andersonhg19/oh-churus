@@ -246,7 +246,9 @@ Convenciones comunes de las pantallas nuevas:
 
 **Datos:** `movementService.getAll({ startDate, endDate, size: 500 })` (`/movements/all`),
 `categoryService.getAll` (`/categories/all`) y `estadoService.periodo` (solo para los **liberados**, que ya no son
-movimientos activos pero se siguen mostrando tachados; su fallo se ignora).
+movimientos activos pero se siguen mostrando tachados; su fallo se ignora) y
+`deudaService.pagosDeTarjeta({ startDate, endDate })` (`/cards/payments`, los pagos de tarjeta del periodo; su
+fallo se ignora).
 
 **Filtros:**
 - Pestañas **Gastos / Ingresos / Todos** (`tipo`; por defecto `EXPENSE` o `route.params.tipo`).
@@ -273,6 +275,12 @@ en cada fila la **nota en negrita adelante** (si no hay nota, el nombre de la ca
 "por pagar" · medio de pago (`comoSePago`: "Tarjeta X · cuota 1/6", "Con el Ahorro", …) · quién pagó (en Hogar).
 En **Todos** la cabecera muestra `+entradas  −salidas`, donde las salidas **excluyen** lo pagado con ahorros
 (`fundedFromCategoryId`) y se dice aparte "y $X pagados con ahorros" (ola 7.5).
+
+**Pagos de tarjeta (decisión 32):** en la vista por fecha (Gastos por fecha y Todos, no en Ingresos) cada pago
+sale en su día como fila gris "Pago a <tarjeta>" · "Pago de tarjeta · no suma: las compras ya contaron", **sin
+signo y fuera de todo total** (`total`, `entradas`/`salidas`, `conAhorros` y el neto del día no los ven). Solo son
+los míos: se ven en Hogar y en mi vista, no en la de la otra persona. El buscador los encuentra por "pago",
+"tarjeta" o el nombre de la tarjeta. Tocarlo → `Deudas`.
 
 Tocar un movimiento → `Anotar` con `{ movement }` (editar, la misma pantalla de crear).
 
@@ -334,7 +342,9 @@ Archivos auxiliares en la misma carpeta: `Hoja.tsx` (hoja inferior genérica con
 - Datos: `deudaService.todas()` → `/debts/all`, filtrado con `utils/deudas.ts::deudasDelAlcance` (sigue el selector
   Hogar/persona). `Encabezado` sin periodo.
 - Cabecera "Deben $X · este mes en cuotas $Y".
-- **Tarjetas**: cada una desplegable con sus compras por pagar; acciones **Anotar compra**
+- **Tarjetas**: cada una desplegable con sus compras por pagar y, en las mías, el
+  historial **Pagos** (más reciente primero, de `deudaService.pagosDeTarjeta()`;
+  si no llega, Deudas se ve igual sin historial); acciones **Anotar compra**
   (`Anotar` con `pagadoCon: 'tarjeta:<id>'`), **Editar**, **Pagar tarjeta**, **Borrar** (con `Hoja` de
   confirmación → `/cards/delete/{id}`). "Agregar tarjeta" → `FormTarjeta` (`/cards/save`; nombre ≤ 60, día de pago
   y día de corte 1–31, color de `COLORES_TARJETA`).
@@ -468,7 +478,7 @@ Todos usan la instancia `api` (axios) y **todas las llamadas son `POST`**. Devue
 | `budgetAllocationService.ts` | `save`, `list`, `copyPrevious` (`copy-previous`), `delete/{id}` → `BUDGET/budget-allocation/...` |
 | `categoryService.ts` | `save`, `getAll` (`all`), `getTree` (`tree`), `delete/{id}` → `BUDGET/categories/...` |
 | `dashboardService.ts` | `getPending` → `BUDGET/dashboard/pending` |
-| `deudaService.ts` | `todas` → `BUDGET/debts/all`; `adelantarCuota` → `debts/advance/{scheduledMovementId}`; `misTarjetas` → `BUDGET/cards/mine`; `guardarTarjeta` → `cards/save`; `pagarTarjeta(id, {amount, upTo})` → `cards/pay/{id}`; `borrarTarjeta` → `cards/delete/{id}`. Tipos `Deudas`, `Tarjeta`, `DeudaEnCuotas`. |
+| `deudaService.ts` | `todas` → `BUDGET/debts/all`; `adelantarCuota` → `debts/advance/{scheduledMovementId}`; `misTarjetas` → `BUDGET/cards/mine`; `guardarTarjeta` → `cards/save`; `pagarTarjeta(id, {amount, upTo})` → `cards/pay/{id}`; `pagosDeTarjeta({startDate?, endDate?})` → `cards/payments` (tipo `PagoDeTarjeta`); `borrarTarjeta` → `cards/delete/{id}`. Tipos `Deudas`, `Tarjeta`, `DeudaEnCuotas`. |
 | `estadoService.ts` | `periodo` → `BUDGET/estado/periodo`; `historial` → `estado/historial`. Cuerpo: `{ budgetStartDay, referenceDate, scope: 'HOGAR'|'PERSONA', personUserId }`. Tipos `Alcance`, `EstadoDelPeriodo`, `ElementoDelPlan`, `EstadoCategoria`. **Es la fuente única de Inicio, Presupuesto, Categoría, Ingresos, Ahorros.** |
 | `householdService.ts` | `create`, `inviteByEmail` (`invite`), `crearCodigo`, `misInvitaciones`, `aceptarInvitacion`, `rechazarInvitacion` (`invitations/*`), `removeMember` (`remove-member`), `setDisplayName` (`display-name`), `getByUser` (`by-user`) → `BUDGET/household/...` |
 | `movementService.ts` | `save`, `getAll` (`all`), `delete/{id}`, `reassign/{id}`, `release/{id}`, `unrelease/{id}`, `confirm-batch`, `confirm/{id}` → `BUDGET/movements/...` |

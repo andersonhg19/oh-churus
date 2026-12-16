@@ -24,7 +24,7 @@
 | Asignación de presupuesto | `BS/entity/BudgetAllocation.java` / `oc_budget_allocation` | `BS/service/impl/BudgetAllocationServiceImpl.java` | `/v1/budget-allocation` |
 | Programado (recurrencia) | `BS/entity/ScheduledMovement.java` / `oc_budget_scheduled_movement` | `BS/service/impl/ScheduledMovementServiceImpl.java` | `/v1/scheduled` |
 | Tarjeta de crédito | `BS/entity/Card.java` / `oc_budget_card` | `BS/service/impl/DeudasService.java` | `/v1/cards` |
-| Pago de tarjeta | `BS/entity/CardPayment.java` / `oc_budget_card_payment` | `DeudasService.pagarTarjeta` | `/v1/cards/pay/{id}` |
+| Pago de tarjeta | `BS/entity/CardPayment.java` / `oc_budget_card_payment` | `DeudasService.pagarTarjeta`, `misPagos` | `/v1/cards/pay/{id}`, `/v1/cards/payments` |
 | Deudas (tarjetas + cuotas) | — (calculado) | `DeudasService.deudas` | `/v1/debts` |
 | Hogar y miembros | `Household`, `HouseholdMember` | `BS/service/impl/HouseholdServiceImpl.java` | `/v1/household` |
 | **Estado del periodo** (todas las cifras) | — (calculado) | `BS/service/impl/EstadoDelPeriodoService.java` | `/v1/estado/periodo`, `/v1/estado/historial` |
@@ -564,8 +564,12 @@ Notas:
 - **Una compra con tarjeta es un gasto normal de su categoría**, confirmado, el día
   de la compra (`createMovement` la crea con `confirmed` normal y `cardId`).
 - **Pagar la tarjeta NO es un gasto**: crea un `CardPayment` (tabla aparte) y marca
-  compras como `cardPaid=true`. No crea ningún `Movement`, así que no aparece en
-  Movimientos, ni en `spent`, ni en lo libre.
+  compras como `cardPaid=true`. No crea ningún `Movement`, así que no cuenta en
+  `spent`, ni en lo libre, ni en la dona, ni en los totales de Movimientos, ni
+  en el Excel. **Sí se muestra** (decisión 32): una fila gris "Pago a <tarjeta>"
+  en Movimientos (vista por fecha) y el historial "Pagos" de cada tarjeta en
+  Deudas, ambos desde `/v1/cards/payments` (§8.3). Solo resta en "En tu
+  cuenta" (`paidToCards`, decisión 19), como antes.
 - La tarjeta **no guarda saldo**: lo que se debe = Σ compras activas con
   `cardPaid=false` − abono (`credit`).
 - Solo se paga con tarjeta un gasto (EXPENSE), con una tarjeta **mía**.
@@ -595,6 +599,14 @@ Notas:
 - `bolsa = abono + pago`; se marcan `cardPaid=true` las compras más viejas **que quepan completas**; lo que sobra queda como nuevo `credit`.
 - Se guarda un `CardPayment(cardId, userId, amount, paymentDate)`.
 - No hay "deshacer pago".
+
+`misPagos(yo, desde, hasta)` (`/v1/cards/payments`, cuerpo `{startDate, endDate}`,
+ambas opcionales; sin fechas, todos):
+- Solo lectura. Devuelve **solo los pagos de quien pide** (igual que
+  `lastPayment*`, que solo llega si `mine`; y la RLS de `card_payment` es "solo
+  lo tuyo"), el más reciente primero: `{id, cardId, cardName, cardColor, amount, date}`.
+- Incluye los pagos de una tarjeta ya borrada (el pago se hizo). Fechas al revés ⇒ 400.
+- No suma nada: el front los pinta sin signo y fuera de todo total (decisión 32).
 
 `borrarTarjeta`: solo si no tiene compras sin pagar. La tarjeta nueva toma el primer hogar del dueño como `householdId`.
 

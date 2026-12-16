@@ -32,7 +32,7 @@ pantallas comparten el periodo elegido en la barra de arriba.
 | **Pagado con ahorros** | Un gasto que se pagó sacando plata de un ahorro (p. ej. una cuota del carro) | `fundedFromCategoryId` |
 | **Tarjeta** | Una tarjeta de crédito con su día de corte y, si se quiere, su cupo. Las compras se anotan con "Pagado con: tarjeta" y pueden ser a cuotas | `Card`, `card_id` |
 | **Cupo / Disponible** | El cupo lo pone el usuario (lo dice el banco). Disponible = cupo − lo que se debe; se calcula, no se guarda. Solo lo ve el dueño de la tarjeta | `creditLimit`, `available` |
-| **Pagar tarjeta** | Abonar a la tarjeta, con el monto (mayor que 0 y hasta lo que se debe a esa fecha) y la fecha que se quiera. **No es un gasto** | `CardPayment` |
+| **Pagar tarjeta** | Abonar a la tarjeta, con el monto (mayor que 0 y hasta lo que se debe a esa fecha) y la fecha que se quiera. **No es un gasto**: se ve como fila gris "Pago a <tarjeta>" en Movimientos (por fecha) y en el historial "Pagos" de la tarjeta en Deudas, pero no suma en nada | `CardPayment` |
 | **Deuda** | Algo que se paga en cuotas (un préstamo). Se ve cuántas cuotas van y cuántas faltan; no lleva intereses | programado con fin |
 | **Libre para gastar** | Lo que de verdad queda del periodo después de lo gastado, lo que falta pagar, lo que se va a ahorrar y la plata separada que falta | `freeToSpend` |
 | **Quincena / mes de salario** | La misma idea, pero entre un pago de sueldo y el siguiente, y solo de la persona | `PlanFinancieroService.ventana` |

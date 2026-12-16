@@ -139,6 +139,9 @@ Exportar a Excel se queda.
   pasaban a contar como gasto del sueldo. Decisiones 28–31. Pruebas:
   `LaIntegridadDeLosAhorrosTest` y `BorrarLaCuentaNoTocaAlOtroTest`
   ("Ana pagó gastos comunes con su ahorro privado").
+- **Pagos de tarjeta visibles (dic. 2026, rama `feat/pagos-tarjeta-visibles`)**
+  — el pago de una tarjeta se ve en Movimientos y en Deudas sin volverse
+  movimiento ni sumar en ningún total. Decisión 32.
 
 ---
 
@@ -428,6 +431,21 @@ falta. No las borres ni las reutilices sin preguntar.
       borrar la cuenta sigue siendo siempre posible (requisito de tiendas).
     - *Dónde:* `BorradoDeDatosService`, `EstadoDelPeriodoService.calcular`.
       Guía 02 §6.3 y §9.3.
+
+32. **El pago de tarjeta se ve, pero no es un movimiento** (dic. 2026).
+    - *Por qué:* "hice un pago de la tarjeta y no veo ningún registro". El pago
+      se guardaba, pero solo se veía como "Último pago" dentro de la tarjeta.
+      Volverlo un gasto contaría dos veces la compra (decisión 3).
+    - *Cómo:* `/v1/cards/payments` lista los pagos de quien pide (solo el
+      dueño, como el "Último pago"). Movimientos los pinta en la vista por
+      fecha como fila gris "Pago a <tarjeta>", sin signo y **fuera de todo
+      total** (ni gastos, ni neto del día, ni dona, ni libre, ni Excel), como lo
+      pagado con ahorro se dice aparte (decisión 6). Deudas muestra el
+      historial "Pagos" de cada tarjeta. "En tu cuenta" lo sigue restando como
+      antes (decisión 19). Sin migración: la tabla y su RLS ya existían (V18/V19).
+    - *Dónde:* `DeudasService.misPagos`; `MovimientosScreen.tsx`
+      (`pagosVisibles`, `filaPago`); `DeudasScreen.tsx` (`pagosDeEsta`).
+      Pruebas: `LosPagosDeTarjetaSeVenTest`, `PagosDeTarjeta.test.tsx`.
 
 Además siguen vigentes las invariantes técnicas de las olas 1–4 (identidad del
 token, "no existe" en vez de "no puedes", Flyway con `validate`, guardarraíles de

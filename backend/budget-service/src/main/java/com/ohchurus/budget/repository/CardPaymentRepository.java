@@ -17,4 +17,7 @@ public interface CardPaymentRepository extends JpaRepository<CardPayment, Long> 
 
     /** Lo que estas personas le pagaron a sus tarjetas entre dos fechas: es plata que salio del banco. */
     List<CardPayment> findByUserIdInAndPaymentDateBetween(Collection<Long> userIds, LocalDate desde, LocalDate hasta);
+
+    /** Los pagos que una persona le hizo a sus tarjetas entre dos fechas, el mas reciente primero: para mostrarlos. */
+    List<CardPayment> findByUserIdAndPaymentDateBetweenOrderByPaymentDateDescIdDesc(Long userId, LocalDate desde, LocalDate hasta);
 }

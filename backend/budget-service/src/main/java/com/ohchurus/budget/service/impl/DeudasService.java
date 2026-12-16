@@ -149,6 +149,40 @@ public class DeudasService {
         return new ResultDTO(out);
     }
 
+    /**
+     * Los pagos que hice a mis tarjetas entre dos fechas (sin fechas, todos), el
+     * mas reciente primero. SOLO SE MUESTRAN: un pago no es un movimiento ni un
+     * gasto (las compras ya contaron cuando se hicieron), asi que esto no entra
+     * en lo gastado, ni en lo libre, ni en la dona; "en tu cuenta" ya lo resta
+     * por su lado. Igual que el "ultimo pago", solo los ve quien los hizo.
+     * Tambien los de una tarjeta ya borrada: el pago se hizo.
+     */
+    @Transactional(readOnly = true)
+    public ResultDTO misPagos(Long yo, LocalDate desde, LocalDate hasta) {
+        if (desde != null && hasta != null && desde.isAfter(hasta)) {
+            return new ResultDTO(false, "La fecha inicial no puede ser posterior a la final", 400);
+        }
+        Map<Long, Card> cache = new HashMap<>();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (CardPayment p : pagos.findByUserIdAndPaymentDateBetweenOrderByPaymentDateDescIdDesc(yo,
+                desde != null ? desde : SIN_INICIO, hasta != null ? hasta : SIN_FIN)) {
+            Card c = cache.computeIfAbsent(p.getCardId(), id -> tarjetas.findById(id).orElse(null));
+            if (c == null || !yo.equals(c.getUserId())) continue;
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("id", p.getId());
+            r.put("cardId", c.getId());
+            r.put("cardName", c.getName());
+            r.put("cardColor", c.getColor());
+            r.put("amount", p.getAmount());
+            r.put("date", p.getPaymentDate().toString());
+            out.add(r);
+        }
+        return new ResultDTO(out);
+    }
+
+    private static final LocalDate SIN_INICIO = LocalDate.of(2000, 1, 1);
+    private static final LocalDate SIN_FIN = LocalDate.of(9999, 12, 31);
+
     // ===== DEUDAS ===========================================================
 
     /** Todo lo que se debe y que veo: tarjetas (mias y del hogar) y cuotas. */

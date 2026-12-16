@@ -423,6 +423,19 @@ class AislamientoEntreUsuariosTest {
             noFiltraDatosDeAna(atacar("/v1/debts/all", "{}"), "Visa de Ana");
         }
 
+        @Autowired private com.ohchurus.budget.repository.CardPaymentRepository pagosDeTarjeta;
+
+        @Test
+        @DisplayName("no puede ver los pagos que Ana le hizo a su tarjeta")
+        void verPagosDeTarjetaAjenos() throws Exception {
+            Long visa = tarjetaDeAna();
+            pagosDeTarjeta.save(com.ohchurus.budget.entity.CardPayment.builder().cardId(visa).userId(ANA)
+                    .amount(new BigDecimal("987654")).paymentDate(LocalDate.now()).build());
+            String r = atacar("/v1/cards/payments", "{}");
+            noFiltraDatosDeAna(r, "Visa de Ana");
+            noFiltraDatosDeAna(r, "987654");
+        }
+
         @Test
         @DisplayName("no puede pagar, renombrar ni borrar la tarjeta de Ana")
         void tocarTarjetaAjena() throws Exception {

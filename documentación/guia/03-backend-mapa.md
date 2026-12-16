@@ -242,6 +242,7 @@ Implementaciones en `AUTH/service/impl/*ServiceImpl.java`. Auditoría: los servi
 | `/v1/cards/save` | `CardController` | `DeudasService.guardarTarjeta` | Crear/editar tarjeta de crédito (nombre, color, día de pago y de corte, cupo opcional). |
 | `/v1/cards/mine` | `CardController` | `DeudasService.misTarjetas` | Mis tarjetas con lo que debo en cada una. |
 | `/v1/cards/pay/{id}` | `CardController` | `DeudasService.pagarTarjeta` | Pagar la tarjeta con monto y fecha (salda las compras más viejas; el sobrante queda como abono). |
+| `/v1/cards/payments` | `CardController` | `DeudasService.misPagos` | Los pagos que hice a mis tarjetas entre dos fechas (opcionales), el más reciente primero. Solo lectura: no son movimientos (decisión 32). |
 | `/v1/cards/delete/{id}` | `CardController` | `DeudasService.borrarTarjeta` | Baja lógica de la tarjeta. |
 | `/v1/debts/all` | `DebtController` | `DeudasService.deudas` | Lo que se debe: tarjetas y compras en cuotas. |
 | `/v1/debts/advance/{scheduledMovementId}` | `DebtController` | `DeudasService.adelantarCuota` | Pagar hoy la siguiente cuota que falta de una deuda. |

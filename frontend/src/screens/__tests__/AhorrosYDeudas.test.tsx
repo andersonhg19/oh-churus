@@ -24,7 +24,7 @@ jest.mock('../../services/estadoService', () => ({ estadoService: { periodo: jes
 jest.mock('../../services/scheduledService', () => ({ scheduledService: { save: jest.fn() } }));
 jest.mock('../../services/categoryService', () => ({ categoryService: { getAll: jest.fn() } }));
 jest.mock('../../services/deudaService', () => ({
-  deudaService: { todas: jest.fn(), pagarTarjeta: jest.fn(), guardarTarjeta: jest.fn(), borrarTarjeta: jest.fn(), adelantarCuota: jest.fn(), misTarjetas: jest.fn() },
+  deudaService: { todas: jest.fn(), pagarTarjeta: jest.fn(), guardarTarjeta: jest.fn(), borrarTarjeta: jest.fn(), adelantarCuota: jest.fn(), misTarjetas: jest.fn(), pagosDeTarjeta: jest.fn() },
 }));
 
 const toast = jest.fn();
@@ -71,6 +71,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   (estadoService.periodo as jest.Mock).mockResolvedValue(estado([ahorro({}), ahorro({ categoryId: 8, categoryName: 'Viaje', balance: 300000, allocated: 0, actual: 0, withdrawn: 0, withdrawals: [], items: [] })]));
   (deudaService.todas as jest.Mock).mockResolvedValue({ correct: true, object: deudas });
+  (deudaService.pagosDeTarjeta as jest.Mock).mockResolvedValue({ correct: true, object: [] });
 });
 
 describe('Ahorros', () => {

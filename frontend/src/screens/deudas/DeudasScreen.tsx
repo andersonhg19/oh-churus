@@ -10,14 +10,14 @@ import EstadoError from '../../components/molecules/EstadoError';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useCarga, exigir, mensajeDeError } from '../../hooks/useCarga';
-import { deudaService, Deudas, Tarjeta, DeudaEnCuotas } from '../../services/deudaService';
+import { deudaService, Deudas, Tarjeta, DeudaEnCuotas, PagoDeTarjeta } from '../../services/deudaService';
 import { deudasDelAlcance } from '../../utils/deudas';
 import { useAlcance } from '../../contexts/AlcanceContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { categoryService } from '../../services/categoryService';
 import { scheduledService } from '../../services/scheduledService';
 import FormDeuda, { CategoriaSimple, DatosDeuda, inicioDeLaDeuda } from './FormDeuda';
-import { formatCurrency } from '../../utils/format';
+import { formatCurrency, fechaHumana } from '../../utils/format';
 import { tintaSobre } from '../../utils/tinta';
 import { diaMes, mesAnio } from './fechas';
 import Hoja from './Hoja';
@@ -39,6 +39,7 @@ const DeudasScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors } = useTheme();
   const { showToast } = useToast();
   const [deudas, setDeudas] = useState<Deudas | null>(null);
+  const [pagos, setPagos] = useState<PagoDeTarjeta[]>([]);
   const [abierta, setAbierta] = useState<number | null>(null);
   const [accion, setAccion] = useState<Accion | null>(null);
   const [pagando, setPagando] = useState<Tarjeta | null>(null);
@@ -51,7 +52,11 @@ const DeudasScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { user } = useAuth();
 
   const traer = useCallback(async () => {
-    setDeudas(exigir(await deudaService.todas()) || null);
+    /* Los pagos hechos a mis tarjetas, para el historial de cada una. Si no
+       llegan, Deudas se ve igual, solo sin el historial. */
+    const [d, p] = await Promise.all([deudaService.todas(), deudaService.pagosDeTarjeta().catch(() => null)]);
+    setDeudas(exigir(d) || null);
+    setPagos((p && p.correct && p.object) || []);
   }, []);
   const { cargando, refrescando, error, cargar, refrescar } = useCarga(traer);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
@@ -136,12 +141,14 @@ const DeudasScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 
   const tarjetaUI = (t: Tarjeta) => {
     const expandida = abierta === t.id;
+    /* Solo el dueño ve los pagos de su tarjeta, como el "Último pago". */
+    const pagosDeEsta = t.mine ? pagos.filter((p) => Number(p.cardId) === Number(t.id)) : [];
     const color = t.color || colors.secondary;
     return (
       <View key={t.id} style={[styles.tarjeta, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <TouchableOpacity style={styles.fila} onPress={() => setAbierta(expandida ? null : t.id)}
           accessibilityRole="button" accessibilityState={{ expanded: expandida }}
-          accessibilityLabel={`Tarjeta ${t.name}${t.mine ? '' : ` de ${t.ownerName || 'otra persona'}`}: se debe ${formatCurrency(t.owed)}. ${expandida ? 'Ocultar' : 'Ver'} las compras`}>
+          accessibilityLabel={`Tarjeta ${t.name}${t.mine ? '' : ` de ${t.ownerName || 'otra persona'}`}: se debe ${formatCurrency(t.owed)}. ${expandida ? 'Ocultar' : 'Ver'} las compras${t.mine ? ' y los pagos' : ''}`}>
           <View style={[styles.plastico, { backgroundColor: color }]}>
             <Icono nombre="credit-card" color={tintaSobre(color)} tamano={22} />
           </View>
@@ -196,6 +203,19 @@ const DeudasScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                   </AppText>
                 </View>
                 <AppText variant="label" style={{ fontWeight: '700' }}>{formatCurrency(p.total)}</AppText>
+              </View>
+            ))}
+            {/* El historial de pagos: un pago no es un gasto (las compras ya
+                contaron), solo deja constancia de que se hizo. */}
+            {pagosDeEsta.length > 0 && (
+              <AppText variant="label" color={colors.textSecondary} style={{ fontWeight: '700' }}>Pagos</AppText>
+            )}
+            {pagosDeEsta.map((p) => (
+              <View key={`pago-${p.id}`} style={styles.compra} accessible
+                accessibilityLabel={`Pago a ${t.name}: ${formatCurrency(p.amount)} el ${fechaHumana(p.date)}`}>
+                <Icono nombre="check" color={colors.textSecondary} tamano={18} />
+                <AppText variant="body" color={colors.textSecondary} style={{ flex: 1 }}>{`Pago · ${fechaHumana(p.date)}`}</AppText>
+                <AppText variant="label" color={colors.textSecondary} style={{ fontWeight: '700' }}>{formatCurrency(p.amount)}</AppText>
               </View>
             ))}
           </View>

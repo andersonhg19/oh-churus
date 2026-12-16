@@ -39,6 +39,7 @@ jest.mock('../../services/budgetAllocationService', () => ({
 jest.mock('../../services/deudaService', () => ({ deudaService: {
   todas: jest.fn().mockResolvedValue({ correct: true, object: { totalOwed: 0, owedOnCards: 0, owedInInstallments: 0, monthlyInstallments: 0, cards: [], loans: [] } }),
   misTarjetas: jest.fn().mockResolvedValue({ correct: true, object: [] }),
+  pagosDeTarjeta: jest.fn().mockResolvedValue({ correct: true, object: [] }),
 } }));
 
 const toast = jest.fn();

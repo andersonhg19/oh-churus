@@ -107,6 +107,19 @@
         },
         "type" : "object"
       },
+      "CardPaymentFilterDTO" : {
+        "properties" : {
+          "endDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "startDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "CardSaveDTO" : {
         "properties" : {
           "color" : {
@@ -957,6 +970,35 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/CardPayDTO"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "card-controller"
+        ]
+      }
+    },
+    "/v1/cards/payments" : {
+      "post" : {
+        "operationId" : "payments",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CardPaymentFilterDTO"
               }
             }
           }

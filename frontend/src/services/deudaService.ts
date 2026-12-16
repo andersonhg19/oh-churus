@@ -74,6 +74,19 @@ export interface DeudaEnCuotas {
   shared?: boolean;
 }
 
+/**
+ * Un pago que hice a una de mis tarjetas. NO es un movimiento ni un gasto (las
+ * compras ya contaron cuando se hicieron): solo se muestra, y no suma en nada.
+ */
+export interface PagoDeTarjeta {
+  id: number;
+  cardId: number;
+  cardName: string;
+  cardColor?: string | null;
+  amount: number;
+  date: string;
+}
+
 export interface Deudas {
   totalOwed: number;
   owedOnCards: number;
@@ -113,6 +126,12 @@ export const deudaService = {
   pagarTarjeta: async (id: number, pago: { amount?: number; upTo?: string } = {}) => {
     const r = await api.post<ResultDTO<{ paidItems: number; paidTotal: number; card: Tarjeta }>>(
       `${CARDS}/pay/${id}`, pago);
+    return r.data;
+  },
+
+  /** Los pagos que hice a mis tarjetas entre dos fechas (sin fechas, todos), el más reciente primero. */
+  pagosDeTarjeta: async (rango: { startDate?: string; endDate?: string } = {}) => {
+    const r = await api.post<ResultDTO<PagoDeTarjeta[]>>(`${CARDS}/payments`, rango);
     return r.data;
   },
 

@@ -15,6 +15,7 @@ import { useCarga, exigir, EsVigente } from '../../hooks/useCarga';
 import { movementService } from '../../services/movementService';
 import { categoryService } from '../../services/categoryService';
 import { estadoService, ElementoDelPlan } from '../../services/estadoService';
+import { deudaService, PagoDeTarjeta } from '../../services/deudaService';
 import { formatCurrency, formatDateShort } from '../../utils/format';
 import { comoSePago } from '../../utils/medioDePago';
 import { useAhorros, useMisTarjetas } from '../../hooks/useAhorros';
@@ -70,6 +71,7 @@ const MovimientosScreen: React.FC<{ navigation: any; route?: any }> = ({ navigat
   const { alcance, periodo, corte, nombreDe } = useAlcance();
   const [movs, setMovs] = useState<Movement[]>([]);
   const [liberados, setLiberados] = useState<(ElementoDelPlan & { categoryId: number })[]>([]);
+  const [pagos, setPagos] = useState<PagoDeTarjeta[]>([]);
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [tipo, setTipo] = useState<Tipo>(route?.params?.tipo || 'EXPENSE');
   /* Por categoria (como Monefy) o por fecha: la lista de todo, dia por dia. */
@@ -85,13 +87,15 @@ const MovimientosScreen: React.FC<{ navigation: any; route?: any }> = ({ navigat
 
   const traer = useCallback(async (esVigente: EsVigente = () => true) => {
     if (!user) return;
-    const [m, c, e] = await Promise.all([
+    const [m, c, e, p] = await Promise.all([
       movementService.getAll({ userId: user.userId, startDate: periodo.inicio, endDate: periodo.fin, page: 0, size: 500 }),
       categoryService.getAll({ userId: user.userId, page: 0, size: TOPE_DE_LISTA }),
       estadoService.periodo(corte, periodo.inicio, alcance).catch(() => null),
+      deudaService.pagosDeTarjeta({ startDate: periodo.inicio, endDate: periodo.fin }).catch(() => null),
     ]);
     if (!esVigente()) return;
     setMovs(exigir(m)?.list || []);
+    setPagos((p && p.correct && p.object) || []);
     setCategorias(exigir(c)?.list || []);
     /* Lo liberado del todo ya no es un movimiento activo, pero tiene que
        seguir viendose: si no, parece que el pago se perdio. */
@@ -139,21 +143,38 @@ const MovimientosScreen: React.FC<{ navigation: any; route?: any }> = ({ navigat
 
   const total = grupos.reduce((t, g) => t + g.total, 0);
 
+  /* LOS PAGOS DE TARJETA: se ven en la lista por fecha para que quede
+     constancia, pero NO son movimientos ni gastos (las compras con la tarjeta
+     ya contaron cuando se hicieron): no suman en ningun total, ni en el neto
+     del dia. Son solo los mios (como el "Ultimo pago" en Deudas), asi que se
+     ven en el Hogar y en mi vista, no en la de la otra persona. */
+  const pagosVisibles = useMemo(() => {
+    if (tipo === 'INCOME') return [];
+    if (alcance.tipo !== 'HOGAR' && String(alcance.userId) !== String(user?.userId)) return [];
+    return pagos.filter((p) => !buscado || normalizar(`pago de tarjeta ${p.cardName}`).includes(buscado));
+  }, [pagos, tipo, alcance, user, buscado]);
+
   /* POR FECHA: todos los movimientos del periodo, del mas nuevo al mas viejo,
      agrupados por dia, con la nota adelante (es lo que dice en que se gasto). */
   const colorDe = useMemo(() => Object.fromEntries(grupos.map((g) => [g.id, g])), [grupos]);
   const dias = useMemo(() => {
     const todos = grupos.flatMap((g) => g.movimientos)
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || Number(b.id) - Number(a.id));
-    const out: { dia: string; movs: Movement[]; neto: number }[] = [];
+    const out: { dia: string; movs: Movement[]; pagos: PagoDeTarjeta[]; neto: number }[] = [];
     todos.forEach((m) => {
       let d = out[out.length - 1];
-      if (!d || d.dia !== m.date) { d = { dia: m.date, movs: [], neto: 0 }; out.push(d); }
+      if (!d || d.dia !== m.date) { d = { dia: m.date, movs: [], pagos: [], neto: 0 }; out.push(d); }
       d.movs.push(m);
       if (m.confirmed) d.neto += (m.categoryType === 'INCOME' ? 1 : -1) * (m.amount || 0);
     });
-    return out;
-  }, [grupos]);
+    /* El pago va en su dia, sin tocar el neto. */
+    pagosVisibles.forEach((p) => {
+      let d = out.find((x) => x.dia === p.date);
+      if (!d) { d = { dia: p.date, movs: [], pagos: [], neto: 0 }; out.push(d); }
+      d.pagos.push(p);
+    });
+    return out.sort((a, b) => (b.dia || '').localeCompare(a.dia || ''));
+  }, [grupos, pagosVisibles]);
   const entradas = grupos.flatMap((g) => g.movimientos).filter((m) => m.confirmed && m.categoryType === 'INCOME')
     .reduce((t, m) => t + (m.amount || 0), 0);
   /* Lo pagado con el ahorro no salio de lo del periodo: se dice aparte. */
@@ -192,6 +213,21 @@ const MovimientosScreen: React.FC<{ navigation: any; route?: any }> = ({ navigat
       </TouchableOpacity>
     );
   };
+  /* Un pago de tarjeta: gris y sin signo, porque no suma. Llevar a Deudas,
+     donde esta el historial de pagos de esa tarjeta. */
+  const filaPago = (p: PagoDeTarjeta) => (
+    <TouchableOpacity key={`pago-${p.id}`} style={[styles.movFecha, { borderTopColor: colors.border }]}
+      onPress={() => navigation.navigate('Deudas')}
+      accessibilityRole="button"
+      accessibilityLabel={`Pago a ${p.cardName}, ${formatCurrency(p.amount)}. No suma: las compras con la tarjeta ya contaron. Ver en Deudas`}>
+      <CirculoCategoria icono="credit-card" color={p.cardColor || colors.secondary} tamano={34} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <AppText variant="body" color={colors.textSecondary} style={{ fontWeight: '700' }} numberOfLines={1}>{`Pago a ${p.cardName}`}</AppText>
+        <AppText variant="caption" color={colors.textMuted} numberOfLines={2}>Pago de tarjeta · no suma: las compras ya contaron</AppText>
+      </View>
+      <AppText variant="body" style={{ fontWeight: '700', color: colors.textMuted }}>{formatCurrency(p.amount)}</AppText>
+    </TouchableOpacity>
+  );
   const conMovimientos = grupos.filter((g) => g.movimientos.length + g.liberados.length > 0);
   const todasAbiertas = conMovimientos.length > 0 && conMovimientos.every((g) => abiertas[g.id]);
 
@@ -297,6 +333,7 @@ const MovimientosScreen: React.FC<{ navigation: any; route?: any }> = ({ navigat
               )}
             </View>
             {d.movs.map((m) => filaMovimiento(m, true))}
+            {d.pagos.map(filaPago)}
           </View>
         ))}
 

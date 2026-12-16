@@ -1,6 +1,7 @@
 package com.ohchurus.budget.controller;
 
 import com.ohchurus.budget.dto.input.CardPayDTO;
+import com.ohchurus.budget.dto.input.CardPaymentFilterDTO;
 import com.ohchurus.budget.dto.input.CardSaveDTO;
 import com.ohchurus.budget.dto.output.ResultDTO;
 import com.ohchurus.budget.service.impl.DeudasService;
@@ -39,6 +40,16 @@ public class CardController {
     public ResponseEntity<ResultDTO> pay(@PathVariable Long id, @RequestBody(required = false) CardPayDTO body) {
         return ResponseEntity.ok(deudas.pagarTarjeta(SecurityUtils.getAuthenticatedUserId(), id,
                 body != null ? body.getUpTo() : null, body != null ? body.getAmount() : null));
+    }
+
+    /**
+     * Los pagos que hice a mis tarjetas entre dos fechas (sin fechas, todos),
+     * el mas reciente primero. Solo se muestran: no son movimientos ni gastos.
+     */
+    @PostMapping(value = "/payments", produces = "application/json")
+    public ResponseEntity<ResultDTO> payments(@RequestBody(required = false) CardPaymentFilterDTO body) {
+        return ResponseEntity.ok(deudas.misPagos(SecurityUtils.getAuthenticatedUserId(),
+                body != null ? body.getStartDate() : null, body != null ? body.getEndDate() : null));
     }
 
     @PostMapping(value = "/delete/{id}", produces = "application/json")

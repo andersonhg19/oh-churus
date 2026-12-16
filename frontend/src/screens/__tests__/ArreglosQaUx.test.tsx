@@ -34,7 +34,7 @@ jest.mock('../../services/estadoService', () => ({ estadoService: { periodo: jes
 jest.mock('../../services/dashboardService', () => ({ dashboardService: { getPending: jest.fn() } }));
 jest.mock('../../services/movementService', () => ({ movementService: { save: jest.fn(), getAll: jest.fn(), delete: jest.fn() } }));
 jest.mock('../../services/categoryService', () => ({ categoryService: { getAll: jest.fn() } }));
-jest.mock('../../services/deudaService', () => ({ deudaService: { todas: jest.fn(), misTarjetas: jest.fn() } }));
+jest.mock('../../services/deudaService', () => ({ deudaService: { todas: jest.fn(), misTarjetas: jest.fn(), pagosDeTarjeta: jest.fn() } }));
 
 jest.spyOn(AuthContext, 'useAuth').mockReturnValue({
   user: { userId: '3', name: 'Andy', email: 'a@b.com', budgetStartDay: 28 },
@@ -79,6 +79,7 @@ beforeEach(() => {
   ] });
   (deudaService.todas as jest.Mock).mockResolvedValue({ correct: true, object: { totalOwed: 0, monthlyInstallments: 0 } });
   (deudaService.misTarjetas as jest.Mock).mockResolvedValue({ correct: true, object: [NU] });
+  (deudaService.pagosDeTarjeta as jest.Mock).mockResolvedValue({ correct: true, object: [] });
   (categoryService.getAll as jest.Mock).mockResolvedValue({ correct: true, object: { list: [
     { id: '42', name: 'Delivery', type: 'EXPENSE', householdId: 1, active: true },
     { id: '27', name: 'Casa', type: 'EXPENSE', householdId: 1, active: true },
